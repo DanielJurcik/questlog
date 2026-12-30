@@ -1,0 +1,214 @@
+import type { FastifyInstance } from 'fastify';
+import { newId, now } from '../db.ts';
+
+type Priority = 'low' | 'medium' | 'high';
+type Effort = 'S' | 'M' | 'L' | 'XL';
+
+interface TaskRow {
+  id: string;
+  list_id: string;
+  title: string;
+  notes: string;
+  due_at: string | null;
+  priority: Priority;
+  effort: Effort;
+  tags: string;
+  assignee_id: string | null;
+  position: number;
+  completed_at: string | null;
+  completed_by: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface TaskBody {
+  listId?: string;
+  title: string;
+  notes?: string;
+  dueAt?: string | null;
+  priority?: Priority;
+  effort?: Effort;
+  tags?: string[];
+  assigneeId?: string | null;
+  position?: number;
+}
+
+interface TaskQuery { listId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string }
+interface IdParams { id: string }
+
+const toTask = (r: TaskRow) => ({
+  id: r.id,
+  listId: r.list_id,
+  title: r.title,
+  notes: r.notes,
+  dueAt: r.due_at,
+  priority: r.priority,
+  effort: r.effort,
+  tags: JSON.parse(r.tags) as string[],
+  assigneeId: r.assignee_id,
+  position: r.position,
+  completedAt: r.completed_at,
+  completedBy: r.completed_by,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+const taskBodyProps = {
+  listId: { type: 'string' },
+  title: { type: 'string', minLength: 1, maxLength: 500 },
+  notes: { type: 'string', maxLength: 20000 },
+  dueAt: { type: ['string', 'null'], format: 'date-time' },
+  priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+  effort: { type: 'string', enum: ['S', 'M', 'L', 'XL'] },
+  tags: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 40 } },
+  assigneeId: { type: ['string', 'null'] },
+  position: { type: 'integer' },
+} as const;
+
+const idParams = { type: 'object', properties: { id: { type: 'string' } } } as const;
+
+// API field -> column. Only these can be changed through PATCH.
+const patchableColumns: Record<string, string> = {
+  listId: 'list_id',
+  title: 'title',
+  notes: 'notes',
+  dueAt: 'due_at',
+  priority: 'priority',
+  effort: 'effort',
+  tags: 'tags',
+  assigneeId: 'assignee_id',
+  position: 'position',
+};
+
+export async function taskRoutes(app: FastifyInstance) {
+  const { db } = app;
+  app.addHook('onRequest', app.authenticate);
+
+  const findTask = (id: string, householdId: string) =>
+    db.prepare('SELECT * FROM tasks WHERE id = ? AND household_id = ?').get(id, householdId) as TaskRow | undefined;
+  const listInHousehold = (listId: string, householdId: string) =>
+    !!db.prepare('SELECT 1 FROM lists WHERE id = ? AND household_id = ?').get(listId, householdId);
+  const memberOfHousehold = (userId: string, householdId: string) =>
+    !!db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND household_id = ?').get(userId, householdId);
+
+  app.get<{ Querystring: TaskQuery }>(
+    '/',
+    {
+      schema: {
+        tags: ['tasks'],
+        querystring: {
+          type: 'object',
+          properties: {
+            listId: { type: 'string' },
+            status: { type: 'string', enum: ['open', 'completed', 'all'], default: 'open' },
+            assigneeId: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const where = ['household_id = ?'];
+      const values: string[] = [req.householdId];
+      if (req.query.listId) { where.push('list_id = ?'); values.push(req.query.listId); }
+      if (req.query.assigneeId) { where.push('assignee_id = ?'); values.push(req.query.assigneeId); }
+      if (req.query.status === 'open') where.push('completed_at IS NULL');
+      if (req.query.status === 'completed') where.push('completed_at IS NOT NULL');
+
+      const rows = db
+        .prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY position, created_at`)
+        .all(...values) as unknown as TaskRow[];
+      return rows.map(toTask);
+    },
+  );
+
+  app.post<{ Body: TaskBody }>(
+    '/',
+    { schema: { tags: ['tasks'], body: { type: 'object', required: ['title'], properties: taskBodyProps } } },
+    async (req, reply) => {
+      const b = req.body;
+      const listId =
+        b.listId ??
+        (db.prepare('SELECT id FROM lists WHERE household_id = ? ORDER BY position, created_at LIMIT 1').get(req.householdId) as
+          | { id: string }
+          | undefined)?.id;
+      if (!listId || !listInHousehold(listId, req.householdId)) return reply.code(400).send({ error: 'Unknown list' });
+      if (b.assigneeId && !memberOfHousehold(b.assigneeId, req.householdId)) {
+        return reply.code(400).send({ error: 'Assignee is not a household member' });
+      }
+
+      const id = newId();
+      const ts = now();
+      db.prepare(
+        `INSERT INTO tasks (id, household_id, list_id, title, notes, due_at, priority, effort, tags,
+                            assignee_id, position, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id, req.householdId, listId, b.title, b.notes ?? '', b.dueAt ?? null, b.priority ?? 'medium', b.effort ?? 'S',
+        JSON.stringify(b.tags ?? []), b.assigneeId ?? null, b.position ?? 0, req.user.sub, ts, ts,
+      );
+      return reply.code(201).send(toTask(findTask(id, req.householdId)!));
+    },
+  );
+
+  app.get<{ Params: IdParams }>('/:id', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
+    const task = findTask(req.params.id, req.householdId);
+    if (!task) return reply.code(404).send({ error: 'Task not found' });
+    return toTask(task);
+  });
+
+  app.patch<{ Params: IdParams; Body: Partial<TaskBody> }>(
+    '/:id',
+    { schema: { tags: ['tasks'], params: idParams, body: { type: 'object', properties: taskBodyProps } } },
+    async (req, reply) => {
+      const task = findTask(req.params.id, req.householdId);
+      if (!task) return reply.code(404).send({ error: 'Task not found' });
+      const b = req.body;
+      if (b.listId && !listInHousehold(b.listId, req.householdId)) return reply.code(400).send({ error: 'Unknown list' });
+      if (b.assigneeId && !memberOfHousehold(b.assigneeId, req.householdId)) {
+        return reply.code(400).send({ error: 'Assignee is not a household member' });
+      }
+
+      const sets: string[] = [];
+      const values: (string | number | null)[] = [];
+      for (const [field, column] of Object.entries(patchableColumns)) {
+        if (!(field in b)) continue;
+        const value = (b as Record<string, unknown>)[field];
+        sets.push(`${column} = ?`);
+        values.push(field === 'tags' ? JSON.stringify(value) : (value as string | number | null));
+      }
+      if (sets.length > 0) {
+        db.prepare(`UPDATE tasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`).run(...values, now(), task.id);
+      }
+      return toTask(findTask(task.id, req.householdId)!);
+    },
+  );
+
+  app.delete<{ Params: IdParams }>('/:id', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
+    if (req.role === 'child') return reply.code(403).send({ error: 'Children cannot delete tasks' });
+    const result = db.prepare('DELETE FROM tasks WHERE id = ? AND household_id = ?').run(req.params.id, req.householdId);
+    if (result.changes === 0) return reply.code(404).send({ error: 'Task not found' });
+    return reply.code(204).send();
+  });
+
+  // Idempotent: completing an already-completed task changes nothing
+  // (this is what will stop XP farming in the gamification phase).
+  app.post<{ Params: IdParams }>('/:id/complete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
+    const task = findTask(req.params.id, req.householdId);
+    if (!task) return reply.code(404).send({ error: 'Task not found' });
+    if (!task.completed_at) {
+      const ts = now();
+      db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?')
+        .run(ts, req.user.sub, ts, task.id);
+    }
+    return toTask(findTask(task.id, req.householdId)!);
+  });
+
+  app.post<{ Params: IdParams }>('/:id/uncomplete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
+    const task = findTask(req.params.id, req.householdId);
+    if (!task) return reply.code(404).send({ error: 'Task not found' });
+    db.prepare('UPDATE tasks SET completed_at = NULL, completed_by = NULL, updated_at = ? WHERE id = ?').run(now(), task.id);
+    return toTask(findTask(task.id, req.householdId)!);
+  });
+}

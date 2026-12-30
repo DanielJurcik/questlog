@@ -1,0 +1,98 @@
+import { DatabaseSync } from 'node:sqlite';
+
+// Append-only: never edit a migration that has shipped, add a new one.
+const migrations: string[] = [
+  `
+  CREATE TABLE users (
+    id            TEXT PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name          TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    timezone      TEXT NOT NULL DEFAULT 'UTC',
+    created_at    TEXT NOT NULL
+  );
+
+  CREATE TABLE households (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE memberships (
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role         TEXT NOT NULL CHECK (role IN ('admin', 'member', 'child')),
+    created_at   TEXT NOT NULL,
+    PRIMARY KEY (household_id, user_id)
+  );
+
+  CREATE TABLE refresh_tokens (
+    token_hash TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
+  );
+
+  CREATE TABLE lists (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    color        TEXT,
+    position     INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL
+  );
+
+  CREATE TABLE tasks (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    list_id      TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    notes        TEXT NOT NULL DEFAULT '',
+    due_at       TEXT,
+    priority     TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),
+    effort       TEXT NOT NULL DEFAULT 'S' CHECK (effort IN ('S', 'M', 'L', 'XL')),
+    tags         TEXT NOT NULL DEFAULT '[]',
+    assignee_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+    position     INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    completed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_by   TEXT NOT NULL REFERENCES users(id),
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+  );
+
+  CREATE INDEX tasks_by_list ON tasks(list_id, completed_at, position);
+  CREATE INDEX tasks_by_due ON tasks(household_id, due_at);
+  `,
+];
+
+export function openDb(path: string): DatabaseSync {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  migrate(db);
+  return db;
+}
+
+function migrate(db: DatabaseSync): void {
+  const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  for (let version = user_version; version < migrations.length; version++) {
+    transaction(db, () => {
+      db.exec(migrations[version]);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
+
+export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export const now = (): string => new Date().toISOString();
+export const newId = (): string => crypto.randomUUID();

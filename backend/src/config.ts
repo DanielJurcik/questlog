@@ -1,0 +1,24 @@
+export interface Config {
+  host: string;
+  port: number;
+  dbPath: string;
+  jwtSecret: string;
+  /** `true` reflects any origin (dev default); otherwise an allow-list. */
+  corsOrigins: true | string[];
+  logger: boolean;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const production = env.NODE_ENV === 'production';
+  const jwtSecret = env.JWT_SECRET ?? (production ? undefined : 'dev-only-insecure-secret');
+  if (!jwtSecret) throw new Error('JWT_SECRET must be set when NODE_ENV=production');
+
+  return {
+    host: env.HOST ?? '127.0.0.1',
+    port: Number(env.PORT ?? 8080),
+    dbPath: env.DATABASE_PATH ?? './questlog.db',
+    jwtSecret,
+    corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((o) => o.trim()) : true,
+    logger: env.LOG !== 'false',
+  };
+}

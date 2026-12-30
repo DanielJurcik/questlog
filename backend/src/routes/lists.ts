@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { newId, now } from '../db.ts';
+import { publish } from '../events.ts';
 
 interface ListRow { id: string; name: string; color: string | null; position: number; created_at: string }
 interface ListBody { name: string; color?: string | null; position?: number }
@@ -18,6 +19,9 @@ const idParams = { type: 'object', properties: { id: { type: 'string' } } } as c
 export async function listRoutes(app: FastifyInstance) {
   const { db } = app;
   app.addHook('onRequest', app.authenticate);
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method !== 'GET' && reply.statusCode < 400) publish(req.householdId, { type: 'lists_changed' });
+  });
 
   const findList = (id: string, householdId: string) =>
     db.prepare('SELECT * FROM lists WHERE id = ? AND household_id = ?').get(id, householdId) as ListRow | undefined;

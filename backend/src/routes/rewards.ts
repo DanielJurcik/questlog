@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { newId, now, transaction } from '../db.ts';
 import { addLedger, balances, recordEvents } from '../gamification/engine.ts';
+import { publish } from '../events.ts';
 
 interface RewardRow {
   id: string;
@@ -46,6 +47,9 @@ const idParams = { type: 'object', properties: { id: { type: 'string' } } } as c
 export async function rewardRoutes(app: FastifyInstance) {
   const { db } = app;
   app.addHook('onRequest', app.authenticate);
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method !== 'GET' && reply.statusCode < 400) publish(req.householdId, { type: 'rewards_changed' });
+  });
 
   const findReward = (id: string, householdId: string) =>
     db.prepare('SELECT * FROM rewards WHERE id = ? AND household_id = ? AND archived_at IS NULL').get(id, householdId) as RewardRow | undefined;

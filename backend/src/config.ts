@@ -6,6 +6,8 @@ export interface Config {
   /** `true` reflects any origin (dev default); otherwise an allow-list. */
   corsOrigins: true | string[];
   logger: boolean;
+  /** Built web app to serve at /, if present. */
+  webDist: string | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -20,5 +22,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     jwtSecret,
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((o) => o.trim()) : true,
     logger: env.LOG !== 'false',
+    webDist: env.WEB_DIST ?? new URL('../../web/dist', import.meta.url).pathname,
   };
 }

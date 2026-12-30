@@ -1,0 +1,143 @@
+@import 'tailwindcss';
+
+/* Merit-badge palette: lichen ground, forest ink, moss actions, marigold for XP and coins only, berry for streaks and urgency. */
+:root {
+  --ground: #f3f5ef;
+  --surface: #fbfcf9;
+  --ink: #1d2b24;
+  --ink-soft: #56665c;
+  --moss: #3e6b4f;
+  --moss-ink: #ffffff;
+  --marigold: #f2b233;
+  --marigold-ink: #3a2a00;
+  --berry: #b8325a;
+  --line: #cbd3c8;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #151d18;
+    --surface: #1c2620;
+    --ink: #e6ece4;
+    --ink-soft: #9daea3;
+    --moss: #7fb08f;
+    --moss-ink: #0f1a13;
+    --marigold: #f2b233;
+    --marigold-ink: #2a1e00;
+    --berry: #ec7b9b;
+    --line: #2e3b33;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-moss: var(--moss);
+  --color-moss-ink: var(--moss-ink);
+  --color-marigold: var(--marigold);
+  --color-marigold-ink: var(--marigold-ink);
+  --color-berry: var(--berry);
+  --color-line: var(--line);
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- Motion: only in answer to something the user did. --- */
+
+@keyframes xp-burst {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -4px) scale(1.05); }
+  70% { opacity: 1; transform: translate(-50%, -14px); }
+  100% { opacity: 0; transform: translate(-50%, -24px); }
+}
+.xp-burst {
+  animation: xp-burst 1.6s ease-out forwards;
+}
+
+@keyframes check-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+.task-leaving .check-box {
+  animation: check-pop 320ms ease-out;
+}
+@keyframes row-leave {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.task-leaving {
+  animation: row-leave 1.4s ease-in forwards;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.toast-in {
+  animation: toast-in 220ms ease-out;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(24px); opacity: 0; }
+}
+.sheet-in {
+  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The one big moment: the new patch is stitched on. */
+@keyframes stitch-on {
+  0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(1.08) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.levelup-patch {
+  animation: stitch-on 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.levelup-card > :not(.levelup-patch) {
+  animation: rise 500ms 350ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

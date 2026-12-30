@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { newId, now } from '../db.ts';
+import { publish } from '../events.ts';
 import {
   ACHIEVEMENTS,
   QUEST_TEMPLATES,
@@ -23,6 +24,8 @@ export interface GameEvent {
   type: string;
   userId: string | null;
   payload: Record<string, unknown>;
+  /** Set once stored; clients use it to de-duplicate response vs. stream events. */
+  seq?: number;
 }
 
 /** A user acting inside a household. All gamification state is per household. */
@@ -91,7 +94,11 @@ export function addLedger(
 export function recordEvents(db: DatabaseSync, householdId: string, events: GameEvent[]): void {
   const insert = db.prepare('INSERT INTO domain_events (household_id, user_id, type, payload, created_at) VALUES (?, ?, ?, ?, ?)');
   const ts = now();
-  for (const e of events) insert.run(householdId, e.userId, e.type, JSON.stringify(e.payload), ts);
+  for (const e of events) {
+    const { lastInsertRowid } = insert.run(householdId, e.userId, e.type, JSON.stringify(e.payload), ts);
+    e.seq = Number(lastInsertRowid);
+    publish(householdId, { seq: e.seq, type: e.type, userId: e.userId, payload: e.payload });
+  }
 }
 
 function xpEvents(before: { xp: number; coins: number }, after: { xp: number; coins: number }, userId: string, reason: string) {

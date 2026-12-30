@@ -11,6 +11,9 @@ import { taskRoutes } from './routes/tasks.ts';
 import { gamificationRoutes } from './routes/gamification.ts';
 import { rewardRoutes } from './routes/rewards.ts';
 import { householdRoutes } from './routes/household.ts';
+import { streamRoutes } from './routes/stream.ts';
+import { existsSync } from 'node:fs';
+import fastifyStatic from '@fastify/static';
 
 export type Role = 'admin' | 'member' | 'child';
 
@@ -32,8 +35,11 @@ declare module '@fastify/jwt' {
   }
 }
 
-export async function buildApp(config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'>) {
-  const app = Fastify({ logger: config.logger });
+export async function buildApp(
+  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null },
+) {
+  // forceCloseConnections: live streams would otherwise keep the server from shutting down.
+  const app = Fastify({ logger: config.logger, forceCloseConnections: true });
   const db = openDb(config.dbPath);
 
   app.decorate('db', db);
@@ -72,15 +78,30 @@ export async function buildApp(config: Pick<Config, 'dbPath' | 'jwtSecret' | 'co
     req.role = membership.role;
   });
 
-  app.get('/health', { schema: { hide: true } }, async () => ({ ok: true }));
-  app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+  // Everything API lives under /api so the web app can be served from the same origin.
+  await app.register(
+    async (api) => {
+      api.get('/health', { schema: { hide: true } }, async () => ({ ok: true }));
+      api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+      await api.register(authRoutes, { prefix: '/auth' });
+      await api.register(listRoutes, { prefix: '/lists' });
+      await api.register(taskRoutes, { prefix: '/tasks' });
+      await api.register(householdRoutes, { prefix: '/household' });
+      await api.register(gamificationRoutes, { prefix: '/gamification' });
+      await api.register(rewardRoutes);
+      await api.register(streamRoutes);
+    },
+    { prefix: '/api' },
+  );
 
-  await app.register(authRoutes, { prefix: '/auth' });
-  await app.register(listRoutes, { prefix: '/lists' });
-  await app.register(taskRoutes, { prefix: '/tasks' });
-  await app.register(householdRoutes, { prefix: '/household' });
-  await app.register(gamificationRoutes, { prefix: '/gamification' });
-  await app.register(rewardRoutes);
+  // Serve the built web app (single-page app: unknown non-API GETs get index.html).
+  if (config.webDist && existsSync(config.webDist)) {
+    await app.register(fastifyStatic, { root: config.webDist });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html');
+      return reply.code(404).send({ error: 'Not found' });
+    });
+  }
 
   return app;
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { newId, now, transaction } from '../db.ts';
+import { publish } from '../events.ts';
 import { gamificationEnabled, onTaskCompleted, type GameEvent } from '../gamification/engine.ts';
 
 type Priority = 'low' | 'medium' | 'high';
@@ -86,6 +87,9 @@ const patchableColumns: Record<string, string> = {
 export async function taskRoutes(app: FastifyInstance) {
   const { db } = app;
   app.addHook('onRequest', app.authenticate);
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method !== 'GET' && reply.statusCode < 400) publish(req.householdId, { type: 'tasks_changed' });
+  });
 
   const findTask = (id: string, householdId: string) =>
     db.prepare('SELECT * FROM tasks WHERE id = ? AND household_id = ?').get(id, householdId) as TaskRow | undefined;

@@ -63,6 +63,95 @@ const migrations: string[] = [
   CREATE INDEX tasks_by_list ON tasks(list_id, completed_at, position);
   CREATE INDEX tasks_by_due ON tasks(household_id, due_at);
   `,
+  // 2: gamification
+  `
+  ALTER TABLE memberships ADD COLUMN gamification_enabled INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE memberships ADD COLUMN leaderboard_opt_in INTEGER NOT NULL DEFAULT 1;
+
+  -- Append-only source of truth for XP and coins. Balances are SUMs.
+  CREATE TABLE xp_ledger (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason       TEXT NOT NULL,
+    ref_id       TEXT,
+    xp           INTEGER NOT NULL DEFAULT 0,
+    coins        INTEGER NOT NULL DEFAULT 0,
+    note         TEXT,
+    created_at   TEXT NOT NULL
+  );
+  -- Each (reason, ref) pays out once: this is what prevents XP farming.
+  CREATE UNIQUE INDEX xp_ledger_once ON xp_ledger(household_id, user_id, reason, ref_id) WHERE ref_id IS NOT NULL;
+  CREATE INDEX xp_ledger_by_user ON xp_ledger(household_id, user_id, created_at);
+
+  CREATE TABLE streaks (
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    current      INTEGER NOT NULL DEFAULT 0,
+    longest      INTEGER NOT NULL DEFAULT 0,
+    last_day     TEXT,
+    freezes      INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (household_id, user_id)
+  );
+
+  CREATE TABLE quests (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    template_id  TEXT NOT NULL,
+    period       TEXT NOT NULL CHECK (period IN ('day', 'week')),
+    period_key   TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    target       INTEGER NOT NULL,
+    progress     INTEGER NOT NULL DEFAULT 0,
+    xp           INTEGER NOT NULL,
+    completed_at TEXT,
+    created_at   TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX quests_once ON quests(household_id, user_id, period, period_key, template_id);
+
+  CREATE TABLE user_achievements (
+    household_id   TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL,
+    unlocked_at    TEXT NOT NULL,
+    PRIMARY KEY (household_id, user_id, achievement_id)
+  );
+
+  CREATE TABLE rewards (
+    id                TEXT PRIMARY KEY,
+    household_id      TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    title             TEXT NOT NULL,
+    cost              INTEGER NOT NULL CHECK (cost > 0),
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    created_by        TEXT NOT NULL REFERENCES users(id),
+    created_at        TEXT NOT NULL,
+    archived_at       TEXT
+  );
+
+  CREATE TABLE redemptions (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    reward_id    TEXT NOT NULL REFERENCES rewards(id),
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    cost         INTEGER NOT NULL,
+    status       TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at   TEXT NOT NULL,
+    decided_by   TEXT REFERENCES users(id),
+    decided_at   TEXT
+  );
+
+  CREATE TABLE domain_events (
+    seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT,
+    type         TEXT NOT NULL,
+    payload      TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+  );
+  CREATE INDEX domain_events_by_household ON domain_events(household_id, seq);
+  `,
 ];
 
 export function openDb(path: string): DatabaseSync {

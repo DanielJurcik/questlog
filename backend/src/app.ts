@@ -8,6 +8,9 @@ import { openDb } from './db.ts';
 import { authRoutes } from './routes/auth.ts';
 import { listRoutes } from './routes/lists.ts';
 import { taskRoutes } from './routes/tasks.ts';
+import { gamificationRoutes } from './routes/gamification.ts';
+import { rewardRoutes } from './routes/rewards.ts';
+import { householdRoutes } from './routes/household.ts';
 
 export type Role = 'admin' | 'member' | 'child';
 
@@ -75,6 +78,9 @@ export async function buildApp(config: Pick<Config, 'dbPath' | 'jwtSecret' | 'co
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(listRoutes, { prefix: '/lists' });
   await app.register(taskRoutes, { prefix: '/tasks' });
+  await app.register(householdRoutes, { prefix: '/household' });
+  await app.register(gamificationRoutes, { prefix: '/gamification' });
+  await app.register(rewardRoutes);
 
   return app;
 }

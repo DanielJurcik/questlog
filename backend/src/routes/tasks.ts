@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { newId, now } from '../db.ts';
+import { newId, now, transaction } from '../db.ts';
+import { gamificationEnabled, onTaskCompleted, type GameEvent } from '../gamification/engine.ts';
 
 type Priority = 'low' | 'medium' | 'high';
 type Effort = 'S' | 'M' | 'L' | 'XL';
@@ -192,17 +193,22 @@ export async function taskRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  // Idempotent: completing an already-completed task changes nothing
-  // (this is what will stop XP farming in the gamification phase).
+  // Idempotent: completing an already-completed task changes nothing.
+  // Response includes the gamification events (XP, level-up, ...) for UI feedback.
   app.post<{ Params: IdParams }>('/:id/complete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
     const task = findTask(req.params.id, req.householdId);
     if (!task) return reply.code(404).send({ error: 'Task not found' });
+    const who = { householdId: req.householdId, userId: req.user.sub };
+    let events: GameEvent[] = [];
     if (!task.completed_at) {
       const ts = now();
-      db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?')
-        .run(ts, req.user.sub, ts, task.id);
+      events = transaction(db, () => {
+        db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?')
+          .run(ts, req.user.sub, ts, task.id);
+        return onTaskCompleted(db, who, task, ts);
+      });
     }
-    return toTask(findTask(task.id, req.householdId)!);
+    return { ...toTask(findTask(task.id, req.householdId)!), events: gamificationEnabled(db, who) ? events : [] };
   });
 
   app.post<{ Params: IdParams }>('/:id/uncomplete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {

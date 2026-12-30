@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { newId, now, transaction } from '../db.ts';
 import { hashPassword, newOpaqueToken, sha256, verifyPassword } from '../passwords.ts';
+import { isValidTimeZone } from '../gamification/time.ts';
 
 const ACCESS_TTL = '15m';
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -52,6 +53,7 @@ export async function authRoutes(app: FastifyInstance) {
     },
     async (req, reply) => {
       const { email, password, name, timezone = 'UTC' } = req.body;
+      if (!isValidTimeZone(timezone)) return reply.code(400).send({ error: 'Unknown timezone' });
       if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
         return reply.code(409).send({ error: 'Email already registered' });
       }
@@ -148,4 +150,26 @@ export async function authRoutes(app: FastifyInstance) {
       .all(req.user.sub);
     return { user, households, activeHouseholdId: req.householdId };
   });
+
+  // Timezone matters: streaks and daily quests roll over at the user's local midnight.
+  app.patch<{ Body: { name?: string; timezone?: string } }>(
+    '/me',
+    {
+      onRequest: app.authenticate,
+      schema: {
+        tags: ['auth'],
+        body: {
+          type: 'object',
+          properties: { name: { type: 'string', minLength: 1, maxLength: 80 }, timezone: { type: 'string', maxLength: 64 } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { name, timezone } = req.body;
+      if (timezone !== undefined && !isValidTimeZone(timezone)) return reply.code(400).send({ error: 'Unknown timezone' });
+      if (name !== undefined) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user.sub);
+      if (timezone !== undefined) db.prepare('UPDATE users SET timezone = ? WHERE id = ?').run(timezone, req.user.sub);
+      return db.prepare('SELECT id, email, name, timezone FROM users WHERE id = ?').get(req.user.sub);
+    },
+  );
 }

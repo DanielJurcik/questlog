@@ -9,8 +9,8 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 | Phase | What | State |
 |---|---|---|
 | 1 | Backend foundation: auth, households, lists, tasks, OpenAPI | ✅ done |
-| 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | next |
-| 3 | Web app (mobile-first PWA) | |
+| 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | ✅ done |
+| 3 | Web app (mobile-first PWA) | next |
 | 4 | Home Assistant integration + Lovelace card | |
 | 5 | Polish, Home Assistant add-on | |
 | 6 | iOS app via Capacitor (optional) | |
@@ -21,7 +21,11 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 backend/          Fastify API (TypeScript, runs directly on Node — no build step)
   src/app.ts      app setup, auth hook, plugin registration
   src/db.ts       SQLite (built-in node:sqlite) + migrations
-  src/routes/     auth, lists, tasks
+  src/routes/     auth, lists, tasks, household, gamification, rewards
+  src/gamification/
+    rules.ts      all tuning (XP table, level curve, quests, achievements) as data
+    engine.ts     ledger, streaks, quests, achievements, events
+    time.ts       timezone-aware day/week helpers
   test/           node:test integration tests
 docs/PROMPT.md    product spec
 ```
@@ -65,4 +69,30 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 | GET | `/tasks?listId=&status=open\|completed\|all&assigneeId=` | |
 | POST | `/tasks` | |
 | GET/PATCH/DELETE | `/tasks/:id` | |
-| POST | `/tasks/:id/complete`, `/tasks/:id/uncomplete` | complete is idempotent |
+| POST | `/tasks/:id/complete`, `/tasks/:id/uncomplete` | complete is idempotent; response includes gamification `events` |
+| PATCH | `/auth/me` | update name / timezone |
+| GET/POST | `/household/members` | list members / add an existing user (admin) |
+| GET | `/gamification/me` | XP, level, coins, streak, quests, achievements, settings |
+| GET | `/gamification/household` | per-member stats + weekly leaderboard |
+| GET | `/gamification/events?after=<seq>` | event feed for polling (Home Assistant) |
+| PATCH | `/gamification/settings` | `enabled` (focus mode), `leaderboard` opt-in |
+| POST | `/gamification/award` | admin bonus XP/coins |
+| GET/POST | `/rewards`, PATCH/DELETE `/rewards/:id` | reward shop (admins manage) |
+| POST | `/rewards/:id/redeem` | spends coins; pending if the reward needs approval |
+| GET | `/redemptions?status=` | |
+| POST | `/redemptions/:id/approve`, `/redemptions/:id/reject` | admin; reject refunds coins |
+
+## Gamification rules
+
+Tuning lives in [backend/src/gamification/rules.ts](backend/src/gamification/rules.ts).
+
+- **XP** = effort (S 10, M 25, L 50, XL 100) × priority (low 1, medium 1.5, high 2), +20% if completed before its due time. **Coins** = XP / 10, rounded up.
+- A task pays out **once, ever**: un-completing and re-completing gives nothing (enforced by a unique index on the ledger).
+- **Levels**: level *n* needs `100 × (n−1)^1.5` total XP (100, 283, 520, 800, …).
+- **Streaks**: complete ≥1 task per local day. Earn a **freeze** every 7 days (max 3); each freeze covers one missed day.
+- **Quests**: 3 daily + 1 weekly, picked per user per period, generated on first use.
+- **Achievements**: 8 to start (First Steps, Centurion, Early Bird, Marathon, Inbox Zero, Chore Champion, …).
+- XP, coins and achievements are **per household**; the reward shop spends that household's coins.
+- **Focus mode** hides all gamification feedback; XP still accrues silently.
+
+Every change is stored as a domain event (`task_completed`, `xp_gained`, `level_up`, `streak_updated`, `streak_broken`, `quest_completed`, `achievement_unlocked`, `reward_redeemed`, `reward_approved`, `reward_rejected`).

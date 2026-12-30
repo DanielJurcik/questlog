@@ -10,8 +10,8 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 |---|---|---|
 | 1 | Backend foundation: auth, households, lists, tasks, OpenAPI | ✅ done |
 | 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | ✅ done |
-| 3 | Web app (mobile-first PWA) | next |
-| 4 | Home Assistant integration + Lovelace card | |
+| 3 | Web app (mobile-first PWA) | ✅ core done (offline edits + web push still to do) |
+| 4 | Home Assistant integration + Lovelace card | next |
 | 5 | Polish, Home Assistant add-on | |
 | 6 | iOS app via Capacitor (optional) | |
 
@@ -19,6 +19,7 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 
 ```
 backend/          Fastify API (TypeScript, runs directly on Node — no build step)
+  scripts/seed.ts demo household for local development
   src/app.ts      app setup, auth hook, plugin registration
   src/db.ts       SQLite (built-in node:sqlite) + migrations
   src/routes/     auth, lists, tasks, household, gamification, rewards
@@ -27,6 +28,11 @@ backend/          Fastify API (TypeScript, runs directly on Node — no build st
     engine.ts     ledger, streaks, quests, achievements, events
     time.ts       timezone-aware day/week helpers
   test/           node:test integration tests
+web/              React + Vite + Tailwind PWA (iPhone-first, Capacitor-ready)
+  src/api/        typed client, TanStack Query hooks
+  src/screens/    Tasks, Quests, Rewards, Family, Settings, sign-in
+  src/platform/   storage / haptics seam (swap for Capacitor plugins later)
+  src/realtime.ts live updates over the event stream
 docs/PROMPT.md    product spec
 ```
 
@@ -36,12 +42,22 @@ Requires Node 24+ (uses built-in TypeScript type stripping and `node:sqlite`).
 
 ```bash
 npm install
-npm run dev          # API on http://127.0.0.1:8080, data in backend/questlog.db
+npm run dev          # API on :8080 + web dev server on http://localhost:5173 (proxies /api)
+npm run seed -w backend   # optional demo household: dana@questlog.test / milo@questlog.test, password questlog-demo
 npm test
 npm run typecheck
+npm run build        # builds web/dist; the API server then serves it at http://localhost:8080
 ```
 
-API docs: `GET /openapi.json` (OpenAPI 3, generated from the route schemas).
+API docs: `GET /api/openapi.json` (OpenAPI 3, generated from the route schemas).
+
+### Web app
+
+- Install on iPhone: open the app in Safari → Share → Add to Home Screen.
+- Keyboard: `n` new task, `/` search, `Esc` closes dialogs.
+- Quick add understands `tomorrow 8pm`, `fri`, `in 3 days`, `#tag`, `!high`, `~XL`, `@name`.
+- Swipe a task right to complete it, left for details (touch screens).
+- Live updates: every open device refreshes when anyone in the household changes something.
 
 ## Self-hosting (Docker)
 
@@ -54,7 +70,7 @@ Data is stored in the `questlog-data` volume. Back it up (or copy `/data/questlo
 
 ## API overview
 
-All endpoints except `/auth/register|login|refresh|logout` need `Authorization: Bearer <accessToken>`.
+All endpoints live under `/api`. All except `/api/auth/register|login|refresh|logout` need `Authorization: Bearer <accessToken>`.
 Optional `X-Household-Id` header selects the household; otherwise the user's first one is used.
 
 | Method | Path | |
@@ -75,6 +91,7 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 | GET | `/gamification/me` | XP, level, coins, streak, quests, achievements, settings |
 | GET | `/gamification/household` | per-member stats + weekly leaderboard |
 | GET | `/gamification/events?after=<seq>` | event feed for polling (Home Assistant) |
+| GET | `/stream` | Server-Sent Events: live gamification events + change hints |
 | PATCH | `/gamification/settings` | `enabled` (focus mode), `leaderboard` opt-in |
 | POST | `/gamification/award` | admin bonus XP/coins |
 | GET/POST | `/rewards`, PATCH/DELETE `/rewards/:id` | reward shop (admins manage) |

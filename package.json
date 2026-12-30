@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "backend"
+    "backend",
+    "web"
   ],
   "scripts": {
-    "dev": "npm run dev -w backend",
+    "dev": "npm run dev -w backend & npm run dev -w web",
     "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build -w web"
   },
   "engines": {
     "node": ">=24"

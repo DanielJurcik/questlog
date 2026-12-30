@@ -8,20 +8,20 @@ type Headers = Record<string, string>;
 const futureDue = new Date(Date.now() + 7 * 86_400_000).toISOString();
 
 async function createAndComplete(app: App, headers: Headers, payload: Record<string, unknown>) {
-  const task = (await app.inject({ method: 'POST', url: '/tasks', headers, payload })).json();
-  const res = await app.inject({ method: 'POST', url: `/tasks/${task.id}/complete`, headers });
+  const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers, payload })).json();
+  const res = await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/complete`, headers });
   assert.equal(res.statusCode, 200);
   return res.json() as { id: string; events: { type: string; payload: Record<string, unknown> }[] };
 }
 
-const me = async (app: App, headers: Headers) => (await app.inject({ url: '/gamification/me', headers })).json();
+const me = async (app: App, headers: Headers) => (await app.inject({ url: '/api/gamification/me', headers })).json();
 
 /** Parent household with a child member. The child acts in the parent's household via X-Household-Id. */
 async function family(app: App) {
   const parent = await registerUser(app, 'Parent');
   const kid = await registerUser(app, 'Kid');
-  const householdId = (await app.inject({ url: '/auth/me', headers: parent.headers })).json().activeHouseholdId;
-  const added = await app.inject({ method: 'POST', url: '/household/members', headers: parent.headers, payload: { email: kid.email, role: 'child' } });
+  const householdId = (await app.inject({ url: '/api/auth/me', headers: parent.headers })).json().activeHouseholdId;
+  const added = await app.inject({ method: 'POST', url: '/api/household/members', headers: parent.headers, payload: { email: kid.email, role: 'child' } });
   assert.equal(added.statusCode, 201);
   return {
     parent: { ...parent, headers: { ...parent.headers, 'x-household-id': householdId } },
@@ -53,8 +53,8 @@ test('un-completing and completing again does not pay out twice', async () => {
   const done = await createAndComplete(app, headers, { title: 'Dishes' });
   const xpAfterFirst = (await me(app, headers)).xp;
 
-  await app.inject({ method: 'POST', url: `/tasks/${done.id}/uncomplete`, headers });
-  const again = (await app.inject({ method: 'POST', url: `/tasks/${done.id}/complete`, headers })).json();
+  await app.inject({ method: 'POST', url: `/api/tasks/${done.id}/uncomplete`, headers });
+  const again = (await app.inject({ method: 'POST', url: `/api/tasks/${done.id}/complete`, headers })).json();
   assert.deepEqual(again.events, []);
   assert.equal((await me(app, headers)).xp, xpAfterFirst);
   await app.close();
@@ -86,32 +86,32 @@ test('rewards: approval flow, coin deduction and refund on rejection', async () 
   const app = await testApp();
   const { parent, kid } = await family(app);
 
-  const childCreate = await app.inject({ method: 'POST', url: '/rewards', headers: kid.headers, payload: { title: 'X', cost: 1 } });
+  const childCreate = await app.inject({ method: 'POST', url: '/api/rewards', headers: kid.headers, payload: { title: 'X', cost: 1 } });
   assert.equal(childCreate.statusCode, 403);
 
   const reward = (
-    await app.inject({ method: 'POST', url: '/rewards', headers: parent.headers, payload: { title: '30 min gaming', cost: 3, requiresApproval: true } })
+    await app.inject({ method: 'POST', url: '/api/rewards', headers: parent.headers, payload: { title: '30 min gaming', cost: 3, requiresApproval: true } })
   ).json();
 
-  const tooPoor = await app.inject({ method: 'POST', url: `/rewards/${reward.id}/redeem`, headers: kid.headers });
+  const tooPoor = await app.inject({ method: 'POST', url: `/api/rewards/${reward.id}/redeem`, headers: kid.headers });
   assert.equal(tooPoor.statusCode, 400);
 
   await createAndComplete(app, kid.headers, { title: 'Tidy room', effort: 'M' });
   const coinsBefore = (await me(app, kid.headers)).coins;
   assert.ok(coinsBefore >= 3);
 
-  const redemption = (await app.inject({ method: 'POST', url: `/rewards/${reward.id}/redeem`, headers: kid.headers })).json();
+  const redemption = (await app.inject({ method: 'POST', url: `/api/rewards/${reward.id}/redeem`, headers: kid.headers })).json();
   assert.equal(redemption.status, 'pending');
   assert.equal((await me(app, kid.headers)).coins, coinsBefore - 3);
 
-  const kidDecides = await app.inject({ method: 'POST', url: `/redemptions/${redemption.id}/approve`, headers: kid.headers });
+  const kidDecides = await app.inject({ method: 'POST', url: `/api/redemptions/${redemption.id}/approve`, headers: kid.headers });
   assert.equal(kidDecides.statusCode, 403);
 
-  const rejected = (await app.inject({ method: 'POST', url: `/redemptions/${redemption.id}/reject`, headers: parent.headers })).json();
+  const rejected = (await app.inject({ method: 'POST', url: `/api/redemptions/${redemption.id}/reject`, headers: parent.headers })).json();
   assert.equal(rejected.status, 'rejected');
   assert.equal((await me(app, kid.headers)).coins, coinsBefore, 'refunded');
 
-  const twice = await app.inject({ method: 'POST', url: `/redemptions/${redemption.id}/approve`, headers: parent.headers });
+  const twice = await app.inject({ method: 'POST', url: `/api/redemptions/${redemption.id}/approve`, headers: parent.headers });
   assert.equal(twice.statusCode, 409);
   await app.close();
 });
@@ -119,9 +119,9 @@ test('rewards: approval flow, coin deduction and refund on rejection', async () 
 test('rewards without approval are granted immediately', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
-  const reward = (await app.inject({ method: 'POST', url: '/rewards', headers, payload: { title: 'Coffee', cost: 1 } })).json();
+  const reward = (await app.inject({ method: 'POST', url: '/api/rewards', headers, payload: { title: 'Coffee', cost: 1 } })).json();
   await createAndComplete(app, headers, { title: 'Anything' });
-  const redemption = (await app.inject({ method: 'POST', url: `/rewards/${reward.id}/redeem`, headers })).json();
+  const redemption = (await app.inject({ method: 'POST', url: `/api/rewards/${reward.id}/redeem`, headers })).json();
   assert.equal(redemption.status, 'approved');
   await app.close();
 });
@@ -131,18 +131,18 @@ test('household leaderboard ranks opted-in members and counts help', async () =>
   const { parent, kid } = await family(app);
 
   // Parent creates the chore, kid does it: counts as helping.
-  const chore = (await app.inject({ method: 'POST', url: '/tasks', headers: parent.headers, payload: { title: 'Feed the cat', effort: 'M' } })).json();
-  await app.inject({ method: 'POST', url: `/tasks/${chore.id}/complete`, headers: kid.headers });
+  const chore = (await app.inject({ method: 'POST', url: '/api/tasks', headers: parent.headers, payload: { title: 'Feed the cat', effort: 'M' } })).json();
+  await app.inject({ method: 'POST', url: `/api/tasks/${chore.id}/complete`, headers: kid.headers });
 
-  let board = (await app.inject({ url: '/gamification/household', headers: parent.headers })).json();
+  let board = (await app.inject({ url: '/api/gamification/household', headers: parent.headers })).json();
   const kidStats = board.members.find((m: { userId: string }) => m.userId === kid.id);
   assert.equal(kidStats.rank, 1);
   assert.equal(kidStats.helpedOthers, 1);
   assert.ok(kidStats.weekXp > 0);
   assert.equal(kidStats.streak, 1);
 
-  await app.inject({ method: 'PATCH', url: '/gamification/settings', headers: kid.headers, payload: { leaderboard: false } });
-  board = (await app.inject({ url: '/gamification/household', headers: parent.headers })).json();
+  await app.inject({ method: 'PATCH', url: '/api/gamification/settings', headers: kid.headers, payload: { leaderboard: false } });
+  board = (await app.inject({ url: '/api/gamification/household', headers: parent.headers })).json();
   assert.equal(board.members.find((m: { userId: string }) => m.userId === kid.id).rank, null);
   await app.close();
 });
@@ -150,7 +150,7 @@ test('household leaderboard ranks opted-in members and counts help', async () =>
 test('focus mode hides events but XP still accrues', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
-  const settings = (await app.inject({ method: 'PATCH', url: '/gamification/settings', headers, payload: { enabled: false } })).json();
+  const settings = (await app.inject({ method: 'PATCH', url: '/api/gamification/settings', headers, payload: { enabled: false } })).json();
   assert.equal(settings.enabled, false);
 
   const done = await createAndComplete(app, headers, { title: 'Quiet task' });
@@ -163,12 +163,12 @@ test('admins can award bonus XP, others cannot', async () => {
   const app = await testApp();
   const { parent, kid } = await family(app);
 
-  const res = await app.inject({ method: 'POST', url: '/gamification/award', headers: parent.headers, payload: { userId: kid.id, xp: 150, coins: 5, note: 'Helped grandma' } });
+  const res = await app.inject({ method: 'POST', url: '/api/gamification/award', headers: parent.headers, payload: { userId: kid.id, xp: 150, coins: 5, note: 'Helped grandma' } });
   assert.equal(res.statusCode, 200);
   assert.ok(res.json().events.some((e: { type: string }) => e.type === 'level_up'));
   assert.equal((await me(app, kid.headers)).level, 2);
 
-  const kidAward = await app.inject({ method: 'POST', url: '/gamification/award', headers: kid.headers, payload: { userId: kid.id, xp: 9999 } });
+  const kidAward = await app.inject({ method: 'POST', url: '/api/gamification/award', headers: kid.headers, payload: { userId: kid.id, xp: 9999 } });
   assert.equal(kidAward.statusCode, 403);
   await app.close();
 });
@@ -179,12 +179,12 @@ test('event feed is cursor-based and household-scoped', async () => {
   const bob = await registerUser(app, 'Bob');
   await createAndComplete(app, alice.headers, { title: 'A' });
 
-  const events = (await app.inject({ url: '/gamification/events', headers: alice.headers })).json();
+  const events = (await app.inject({ url: '/api/gamification/events', headers: alice.headers })).json();
   assert.ok(events.length > 0);
   assert.equal(events[0].type, 'task_completed');
   const lastSeq = events.at(-1).seq;
-  assert.deepEqual((await app.inject({ url: `/gamification/events?after=${lastSeq}`, headers: alice.headers })).json(), []);
-  assert.deepEqual((await app.inject({ url: '/gamification/events', headers: bob.headers })).json(), []);
+  assert.deepEqual((await app.inject({ url: `/api/gamification/events?after=${lastSeq}`, headers: alice.headers })).json(), []);
+  assert.deepEqual((await app.inject({ url: '/api/gamification/events', headers: bob.headers })).json(), []);
   await app.close();
 });
 
@@ -198,22 +198,22 @@ test('inbox zero unlocks when the last open task is cleared, after 5 completions
   assert.equal(await unlockedAfter(), null, 'not on the very first task');
 
   for (let i = 0; i < 3; i++) await createAndComplete(app, headers, { title: `Task ${i}` });
-  const open = (await app.inject({ method: 'POST', url: '/tasks', headers, payload: { title: 'Still open' } })).json();
+  const open = (await app.inject({ method: 'POST', url: '/api/tasks', headers, payload: { title: 'Still open' } })).json();
   await createAndComplete(app, headers, { title: 'Fifth' });
   assert.equal(await unlockedAfter(), null, 'one task still open');
 
-  const last = (await app.inject({ method: 'POST', url: `/tasks/${open.id}/complete`, headers })).json();
+  const last = (await app.inject({ method: 'POST', url: `/api/tasks/${open.id}/complete`, headers })).json();
   assert.ok(last.events.some((e: { type: string; payload: { achievementId?: string } }) => e.payload.achievementId === 'inbox_zero'));
   await app.close();
 });
 
 test('timezone is validated', async () => {
   const app = await testApp();
-  const bad = await app.inject({ method: 'POST', url: '/auth/register', payload: { email: 'tz@example.com', password: 'password123', name: 'T', timezone: 'Mars/Olympus' } });
+  const bad = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { email: 'tz@example.com', password: 'password123', name: 'T', timezone: 'Mars/Olympus' } });
   assert.equal(bad.statusCode, 400);
 
   const { headers } = await registerUser(app);
-  const ok = await app.inject({ method: 'PATCH', url: '/auth/me', headers, payload: { timezone: 'Europe/Bratislava' } });
+  const ok = await app.inject({ method: 'PATCH', url: '/api/auth/me', headers, payload: { timezone: 'Europe/Bratislava' } });
   assert.equal(ok.json().timezone, 'Europe/Bratislava');
   await app.close();
 });

@@ -4,13 +4,15 @@
   "type": "module",
   "workspaces": [
     "backend",
-    "web"
+    "web",
+    "home-assistant/card"
   ],
   "scripts": {
     "dev": "npm run dev -w backend & npm run dev -w web",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "build": "npm run build -w web"
+    "build": "npm run build -w backend && npm run build -w web && npm run build -w home-assistant/card",
+    "start": "npm start -w backend"
   },
   "engines": {
     "node": ">=24"

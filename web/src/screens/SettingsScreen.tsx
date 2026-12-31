@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getHouseholdId, getServerUrl, setHouseholdId, setServerUrl, signOut } from '../api/client.ts';
 import { useAccountActions, useMe, useProfile } from '../api/queries.ts';
+import { HomeAssistantSettings } from '../components/HomeAssistantSettings.tsx';
 
 const timezones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
@@ -29,6 +30,12 @@ export function SettingsScreen() {
   const [name, setName] = useState(me?.user.name ?? '');
   const [server, setServer] = useState(getServerUrl());
   const [saved, setSaved] = useState<string | null>(null);
+
+  // The profile may load after this screen mounts.
+  const loadedName = me?.user.name;
+  useEffect(() => {
+    if (loadedName) setName((current) => current || loadedName);
+  }, [loadedName]);
 
   if (!me || !profile) return <p className="text-ink-soft">Loading…</p>;
 
@@ -115,6 +122,8 @@ export function SettingsScreen() {
           {getHouseholdId() === null && <p className="mt-2 text-[14px] text-ink-soft">Showing your first household.</p>}
         </section>
       )}
+
+      <HomeAssistantSettings isAdmin={me.households.find((h) => h.id === me.activeHouseholdId)?.role === 'admin'} />
 
       <section className="mt-8">
         <h2 className="font-display text-[22px] font-bold">Server</h2>

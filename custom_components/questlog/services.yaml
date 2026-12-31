@@ -1,0 +1,116 @@
+add_task:
+  fields:
+    title:
+      required: true
+      example: Unload the washing machine
+      selector:
+        text:
+    list:
+      example: Chores
+      selector:
+        text:
+    due:
+      selector:
+        datetime:
+    priority:
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - low
+            - medium
+            - high
+    size:
+      selector:
+        select:
+          translation_key: size
+          options:
+            - S
+            - M
+            - L
+            - XL
+    tags:
+      example: chores
+      selector:
+        text:
+          multiple: true
+    notes:
+      selector:
+        text:
+          multiline: true
+    assignee:
+      example: Milo
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: questlog
+
+complete_task:
+  fields:
+    title:
+      example: Take out the trash
+      selector:
+        text:
+    task_id:
+      selector:
+        text:
+    list:
+      selector:
+        text:
+    member:
+      example: Milo
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: questlog
+
+award_xp:
+  fields:
+    member:
+      required: true
+      example: Milo
+      selector:
+        text:
+    xp:
+      required: true
+      example: 50
+      selector:
+        number:
+          min: -10000
+          max: 10000
+          mode: box
+    coins:
+      example: 5
+      selector:
+        number:
+          min: -10000
+          max: 10000
+          mode: box
+    note:
+      example: Helped carry the shopping
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: questlog
+
+redeem_reward:
+  fields:
+    reward:
+      required: true
+      example: 30 minutes of gaming
+      selector:
+        text:
+    member:
+      example: Milo
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: questlog

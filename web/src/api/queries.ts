@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client.ts';
 import type {
+  ApiToken,
   GameEvent,
   HouseholdSummary,
   List,
@@ -25,6 +26,7 @@ export const keys = {
   members: ['members'],
   rewards: ['rewards'],
   redemptions: ['redemptions'],
+  tokens: ['tokens'],
 } as const;
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<Me>('/auth/me') });
@@ -38,6 +40,17 @@ export const useHousehold = () =>
 export const useMembers = () => useQuery({ queryKey: keys.members, queryFn: () => api<Member[]>('/household/members') });
 export const useRewards = () => useQuery({ queryKey: keys.rewards, queryFn: () => api<Reward[]>('/rewards') });
 export const useRedemptions = () => useQuery({ queryKey: keys.redemptions, queryFn: () => api<Redemption[]>('/redemptions') });
+
+export const useTokens = () => useQuery({ queryKey: keys.tokens, queryFn: () => api<ApiToken[]>('/tokens') });
+
+export function useTokenActions() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: keys.tokens });
+  return {
+    create: useMutation({ mutationFn: (name: string) => api<ApiToken>('/tokens', { method: 'POST', body: { name } }), onSuccess: refresh }),
+    revoke: useMutation({ mutationFn: (id: string) => api<void>(`/tokens/${id}`, { method: 'DELETE' }), onSuccess: refresh }),
+  };
+}
 
 export function useTaskActions() {
   const qc = useQueryClient();

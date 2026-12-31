@@ -1,0 +1,112 @@
+# Example automations for QuestLog.
+#
+# Entity IDs assume a household member called "Milo" and a list called "Chores":
+#   event.milo_activity, sensor.milo_streak, binary_sensor.milo_daily_goal_reached, todo.chores
+# Rename to match yours (Settings → Devices & services → QuestLog).
+#
+# Create these in Settings → Automations & scenes → Create automation → Edit in YAML,
+# pasting one automation at a time.
+
+# 1. Flash the living room light gold when Milo levels up.
+- alias: "QuestLog: level-up light show"
+  mode: single
+  triggers:
+    - trigger: event.received
+      target:
+        entity_id: event.milo_activity
+      options:
+        event_type:
+          - level_up
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.living_room
+      data:
+        rgb_color: [242, 178, 51]
+        brightness_pct: 100
+        flash: short
+
+# 2. Tell a parent when Milo finishes a chore.
+- alias: "QuestLog: Milo finished a task"
+  mode: queued
+  triggers:
+    - trigger: event.received
+      target:
+        entity_id: event.milo_activity
+      options:
+        event_type:
+          - task_completed
+  actions:
+    - action: notify.mobile_app_dana_phone
+      data:
+        title: "Milo finished a task"
+        message: "{{ trigger.to_state.attributes.title }}"
+
+# 3. Washing machine finished → add a chore for unloading it.
+#    Use your washer's own entity; if its integration offers a purpose-specific trigger, prefer that.
+- alias: "QuestLog: unload the washer"
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: sensor.washing_machine_status
+      to: "finished"
+  actions:
+    - action: questlog.add_task
+      data:
+        title: "Unload the washing machine"
+        list: Chores
+        size: M
+        tags: [chores]
+
+# 4. Scan the NFC tag stuck on the bin → "Take out the trash" is done, and Milo gets the XP.
+#    Write a tag in the Home Assistant companion app, then put its ID here.
+- alias: "QuestLog: trash tag scanned"
+  mode: single
+  triggers:
+    - trigger: tag
+      tag_id: "replace-with-your-tag-id"
+  actions:
+    - action: questlog.complete_task
+      data:
+        title: "Take out the trash"
+        member: Milo
+
+# 5. 7 pm nudge if Milo hasn't done anything today and has a streak to keep.
+- alias: "QuestLog: streak reminder"
+  mode: single
+  triggers:
+    - trigger: time
+      at: "19:00:00"
+  conditions:
+    - condition: state
+      entity_id: binary_sensor.milo_daily_goal_reached
+      state: "off"
+    - condition: numeric_state
+      entity_id: sensor.milo_streak
+      above: 0
+  actions:
+    - action: notify.mobile_app_milo_phone
+      data:
+        title: "Keep your streak going"
+        message: "Finish one task today to keep your {{ states('sensor.milo_streak') }}-day streak."
+
+# 6. A reward needs approval → ask a parent.
+- alias: "QuestLog: reward waiting for approval"
+  mode: queued
+  triggers:
+    - trigger: event.received
+      target:
+        entity_id: event.milo_activity
+      options:
+        event_type:
+          - reward_redeemed
+  conditions:
+    - condition: state
+      entity_id: event.milo_activity
+      attribute: status
+      state: pending
+  actions:
+    - action: notify.mobile_app_dana_phone
+      data:
+        title: "Reward request"
+        message: "Milo wants {{ trigger.to_state.attributes.title }} ({{ trigger.to_state.attributes.cost }} coins). Approve it in QuestLog."

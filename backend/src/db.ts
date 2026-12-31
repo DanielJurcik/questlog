@@ -152,6 +152,18 @@ const migrations: string[] = [
   );
   CREATE INDEX domain_events_by_household ON domain_events(household_id, seq);
   `,
+  // 3: long-lived API tokens (Home Assistant and other integrations)
+  `
+  CREATE TABLE api_tokens (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    created_at   TEXT NOT NULL,
+    last_used_at TEXT
+  );
+  `,
 ];
 
 export function openDb(path: string): DatabaseSync {

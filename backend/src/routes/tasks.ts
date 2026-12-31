@@ -36,7 +36,7 @@ interface TaskBody {
   position?: number;
 }
 
-interface TaskQuery { listId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string }
+interface TaskQuery { listId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string; completedAfter?: string }
 interface IdParams { id: string }
 
 const toTask = (r: TaskRow) => ({
@@ -109,6 +109,7 @@ export async function taskRoutes(app: FastifyInstance) {
             listId: { type: 'string' },
             status: { type: 'string', enum: ['open', 'completed', 'all'], default: 'open' },
             assigneeId: { type: 'string' },
+            completedAfter: { type: 'string', format: 'date-time' },
           },
         },
       },
@@ -120,6 +121,8 @@ export async function taskRoutes(app: FastifyInstance) {
       if (req.query.assigneeId) { where.push('assignee_id = ?'); values.push(req.query.assigneeId); }
       if (req.query.status === 'open') where.push('completed_at IS NULL');
       if (req.query.status === 'completed') where.push('completed_at IS NOT NULL');
+      // Open tasks plus anything completed since this time (used by Home Assistant to show recent completions).
+      if (req.query.completedAfter) { where.push('(completed_at IS NULL OR completed_at >= ?)'); values.push(new Date(req.query.completedAfter).toISOString()); }
 
       const rows = db
         .prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY position, created_at`)
@@ -199,16 +202,25 @@ export async function taskRoutes(app: FastifyInstance) {
 
   // Idempotent: completing an already-completed task changes nothing.
   // Response includes the gamification events (XP, level-up, ...) for UI feedback.
+  // Admins (e.g. Home Assistant via an API token) may pass { userId } to credit another member.
   app.post<{ Params: IdParams }>('/:id/complete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
     const task = findTask(req.params.id, req.householdId);
     if (!task) return reply.code(404).send({ error: 'Task not found' });
-    const who = { householdId: req.householdId, userId: req.user.sub };
+    const onBehalfOf = (req.body as { userId?: unknown } | undefined)?.userId;
+    let userId = req.user.sub;
+    if (onBehalfOf !== undefined && onBehalfOf !== req.user.sub) {
+      if (typeof onBehalfOf !== 'string') return reply.code(400).send({ error: 'userId must be a string' });
+      if (req.role !== 'admin') return reply.code(403).send({ error: 'Only admins can complete tasks for someone else' });
+      if (!memberOfHousehold(onBehalfOf, req.householdId)) return reply.code(400).send({ error: 'User is not a household member' });
+      userId = onBehalfOf;
+    }
+    const who = { householdId: req.householdId, userId };
     let events: GameEvent[] = [];
     if (!task.completed_at) {
       const ts = now();
       events = transaction(db, () => {
         db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?')
-          .run(ts, req.user.sub, ts, task.id);
+          .run(ts, userId, ts, task.id);
         return onTaskCompleted(db, who, task, ts);
       });
     }

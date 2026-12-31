@@ -103,6 +103,20 @@ export interface MemberStats {
   helpedOthers: number;
   optedIn: boolean;
   rank: number | null;
+  dueToday: number;
+  overdue: number;
+  completedToday: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** Only present right after creation. */
+  token?: string;
 }
 
 export interface HouseholdSummary {

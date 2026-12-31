@@ -1,7 +1,6 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
-import swagger from '@fastify/swagger';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Config } from './config.ts';
 import { openDb } from './db.ts';
@@ -12,6 +11,9 @@ import { gamificationRoutes } from './routes/gamification.ts';
 import { rewardRoutes } from './routes/rewards.ts';
 import { householdRoutes } from './routes/household.ts';
 import { streamRoutes } from './routes/stream.ts';
+import { tokenRoutes } from './routes/tokens.ts';
+import { sha256 } from './passwords.ts';
+import { now } from './db.ts';
 import { existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 
@@ -36,8 +38,9 @@ declare module '@fastify/jwt' {
 }
 
 export async function buildApp(
-  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null },
+  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null; apiDocs?: boolean },
 ) {
+  const apiDocs = config.apiDocs ?? true;
   // forceCloseConnections: live streams would otherwise keep the server from shutting down.
   const app = Fastify({ logger: config.logger, forceCloseConnections: true });
   const db = openDb(config.dbPath);
@@ -47,13 +50,17 @@ export async function buildApp(
 
   await app.register(cors, { origin: config.corsOrigins });
   await app.register(jwt, { secret: config.jwtSecret });
-  await app.register(swagger, {
-    openapi: {
-      info: { title: 'QuestLog API', version: '0.1.0' },
-      components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
-      security: [{ bearer: [] }],
-    },
-  });
+  // API docs generator: loaded only when enabled (it costs memory, and production doesn't need it).
+  if (apiDocs) {
+    const { default: swagger } = await import('@fastify/swagger');
+    await app.register(swagger, {
+      openapi: {
+        info: { title: 'QuestLog API', version: '0.1.0' },
+        components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
+        security: [{ bearer: [] }],
+      },
+    });
+  }
 
   app.decorateRequest('householdId', '');
   app.decorateRequest('role', 'member');
@@ -61,6 +68,24 @@ export async function buildApp(
   // Verifies the bearer token and resolves the active household
   // (X-Household-Id header, or the user's first household).
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
+    // Long-lived API tokens ("ql_...") act as their creator, locked to one household.
+    const auth = req.headers.authorization;
+    if (auth?.startsWith('Bearer ql_')) {
+      const row = db
+        .prepare(
+          `SELECT t.id, t.user_id, t.household_id, m.role FROM api_tokens t
+           JOIN memberships m ON m.user_id = t.user_id AND m.household_id = t.household_id
+           WHERE t.token_hash = ?`,
+        )
+        .get(sha256(auth.slice(7))) as { id: string; user_id: string; household_id: string; role: Role } | undefined;
+      if (!row) return reply.code(401).send({ error: 'Invalid API token' });
+      db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE id = ?').run(now(), row.id);
+      req.user = { sub: row.user_id };
+      req.householdId = row.household_id;
+      req.role = row.role;
+      return;
+    }
+
     await req.jwtVerify();
     const requested = req.headers['x-household-id'];
     const membership = (
@@ -82,7 +107,7 @@ export async function buildApp(
   await app.register(
     async (api) => {
       api.get('/health', { schema: { hide: true } }, async () => ({ ok: true }));
-      api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+      if (apiDocs) api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
       await api.register(authRoutes, { prefix: '/auth' });
       await api.register(listRoutes, { prefix: '/lists' });
       await api.register(taskRoutes, { prefix: '/tasks' });
@@ -90,6 +115,7 @@ export async function buildApp(
       await api.register(gamificationRoutes, { prefix: '/gamification' });
       await api.register(rewardRoutes);
       await api.register(streamRoutes);
+      await api.register(tokenRoutes, { prefix: '/tokens' });
     },
     { prefix: '/api' },
   );

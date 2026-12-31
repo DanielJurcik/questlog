@@ -5,3 +5,4 @@ node_modules
 *.db*
 backend/test
 web/dist
+backend/build

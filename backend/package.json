@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.ts",
-    "start": "node src/server.ts",
+    "build": "rolldown -c rolldown.config.ts",
+    "start": "node --lite-mode --max-semi-space-size=1 build/server.mjs",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "seed": "node scripts/seed.ts"
+    "seed": "node scripts/seed.ts",
+    "measure-memory": "node scripts/measure-memory.ts build/server.mjs -- --lite-mode --max-semi-space-size=1"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "rolldown": "^1.6.0",
     "typescript": "^7.1.2"
   }
 }

@@ -1,0 +1,32 @@
+{
+  "entity": {
+    "sensor": {
+      "level": { "default": "mdi:shield-star" },
+      "xp": { "default": "mdi:star-four-points" },
+      "xp_to_next_level": { "default": "mdi:arrow-up-bold-circle-outline" },
+      "coins": { "default": "mdi:hand-coin" },
+      "streak": { "default": "mdi:fire" },
+      "week_xp": { "default": "mdi:calendar-star" },
+      "rank": { "default": "mdi:podium" },
+      "due_today": { "default": "mdi:calendar-today" },
+      "overdue": { "default": "mdi:calendar-alert" },
+      "completed_today": { "default": "mdi:check-all" },
+      "open_tasks": { "default": "mdi:format-list-checks" },
+      "household_due_today": { "default": "mdi:calendar-today" },
+      "household_overdue": { "default": "mdi:calendar-alert" }
+    },
+    "binary_sensor": {
+      "overdue_tasks": { "default": "mdi:calendar-check", "state": { "on": "mdi:calendar-alert" } },
+      "daily_goal": { "default": "mdi:fire-off", "state": { "on": "mdi:fire" } }
+    },
+    "event": {
+      "activity": { "default": "mdi:trophy-outline" }
+    }
+  },
+  "services": {
+    "add_task": { "service": "mdi:playlist-plus" },
+    "complete_task": { "service": "mdi:check-circle-outline" },
+    "award_xp": { "service": "mdi:star-plus" },
+    "redeem_reward": { "service": "mdi:gift-outline" }
+  }
+}

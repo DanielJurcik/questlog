@@ -5,3 +5,7 @@ node_modules/
 *.db-wal
 web/dist/
 web/dev-dist/
+__pycache__/
+*.pyc
+backend/build/
+backend/dist/

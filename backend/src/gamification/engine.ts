@@ -364,6 +364,9 @@ export function householdSummary(db: DatabaseSync, householdId: string, viewerTi
 
   const nowIso = now();
   const week = isoWeekKey(localDay(nowIso, viewerTimeZone));
+  const openTasks = db
+    .prepare('SELECT assignee_id, due_at FROM tasks WHERE household_id = ? AND completed_at IS NULL')
+    .all(householdId) as { assignee_id: string | null; due_at: string | null }[];
   const since = new Date(Date.now() - 8 * 86_400_000).toISOString();
   const inThisWeek = (iso: string) => isoWeekKey(localDay(iso, viewerTimeZone)) === week;
 
@@ -381,10 +384,24 @@ export function householdSummary(db: DatabaseSync, householdId: string, viewerTi
       )
       .all(householdId, m.id, since) as { created_at: string }[];
 
+    // Due-today / overdue counts use the member's own calendar day.
+    const today = localDay(nowIso, m.timezone);
+    const mine = openTasks.filter((t) => t.assignee_id === m.id && t.due_at);
+    const completedToday = (
+      db
+        .prepare("SELECT created_at FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND created_at >= ?")
+        .all(householdId, m.id, new Date(Date.now() - 2 * 86_400_000).toISOString()) as { created_at: string }[]
+    ).filter((r) => localDay(r.created_at, m.timezone) === today).length;
+
     return {
       userId: m.id,
       name: m.name,
       role: m.role,
+      dueToday: mine.filter((t) => localDay(t.due_at!, m.timezone) === today && Date.parse(t.due_at!) >= Date.now()).length,
+      overdue: mine.filter((t) => Date.parse(t.due_at!) < Date.now()).length,
+      completedToday,
+      xpIntoLevel: levelProgress(xp).xpIntoLevel,
+      xpForNextLevel: levelProgress(xp).xpForNextLevel,
       xp,
       coins,
       level: levelFor(xp),

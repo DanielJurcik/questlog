@@ -1,30 +1,29 @@
-# --- Build the web app ---
-FROM node:26-alpine AS web
+# --- Build: server bundle + web app ---
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
 COPY web/package.json web/
-RUN npm ci --workspace web
+COPY home-assistant/card/package.json home-assistant/card/
+RUN npm ci --workspace backend --workspace web
+COPY backend backend
 COPY web web
-RUN npm run build -w web
+RUN npm run build -w backend && npm run build -w web
 
-# --- Runtime: API + built web app on one port ---
+# --- Runtime: one bundled file + static web files, no node_modules ---
 FROM node:26-alpine
 WORKDIR /app
-COPY package.json package-lock.json ./
-COPY backend/package.json backend/
-RUN npm ci --omit=dev --workspace backend
-
-COPY backend/src backend/src
-COPY --from=web /app/web/dist web/dist
+COPY --from=build /app/backend/build ./build
+COPY --from=build /app/web/dist ./web
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
     DATABASE_PATH=/data/questlog.db \
-    WEB_DIST=/app/web/dist
+    WEB_DIST=/app/web
 VOLUME /data
 EXPOSE 8080
 
 USER node
-CMD ["node", "backend/src/server.ts"]
+# Lite mode + small young-generation heap: ~76 MB idle instead of ~118 MB.
+CMD ["node", "--lite-mode", "--max-semi-space-size=1", "build/server.mjs"]

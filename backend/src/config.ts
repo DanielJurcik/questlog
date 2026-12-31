@@ -8,6 +8,8 @@ export interface Config {
   logger: boolean;
   /** Built web app to serve at /, if present. */
   webDist: string | null;
+  /** Serve /api/openapi.json. Off by default in production to save memory. */
+  apiDocs: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -23,5 +25,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((o) => o.trim()) : true,
     logger: env.LOG !== 'false',
     webDist: env.WEB_DIST ?? new URL('../../web/dist', import.meta.url).pathname,
+    apiDocs: env.API_DOCS ? env.API_DOCS === 'true' : !production,
   };
 }

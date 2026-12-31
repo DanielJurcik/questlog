@@ -102,7 +102,17 @@ export async function rewardRoutes(app: FastifyInstance) {
   app.post<{ Params: IdParams }>('/rewards/:id/redeem', { schema: { tags: ['rewards'], params: idParams } }, async (req, reply) => {
     const reward = findReward(req.params.id, req.householdId);
     if (!reward) return reply.code(404).send({ error: 'Reward not found' });
-    const who = { householdId: req.householdId, userId: req.user.sub };
+    // Admins may redeem on behalf of another member (e.g. from Home Assistant).
+    const onBehalfOf = (req.body as { userId?: unknown } | undefined)?.userId;
+    let userId = req.user.sub;
+    if (onBehalfOf !== undefined && onBehalfOf !== req.user.sub) {
+      if (typeof onBehalfOf !== 'string') return reply.code(400).send({ error: 'userId must be a string' });
+      if (req.role !== 'admin') return reply.code(403).send({ error: 'Only admins can redeem for someone else' });
+      const member = db.prepare('SELECT 1 FROM memberships WHERE household_id = ? AND user_id = ?').get(req.householdId, onBehalfOf);
+      if (!member) return reply.code(400).send({ error: 'User is not a household member' });
+      userId = onBehalfOf;
+    }
+    const who = { householdId: req.householdId, userId };
 
     const redemption = transaction(db, () => {
       if (balances(db, who).coins < reward.cost) return null;
@@ -110,10 +120,10 @@ export async function rewardRoutes(app: FastifyInstance) {
       const status = reward.requires_approval ? 'pending' : 'approved';
       const ts = now();
       db.prepare('INSERT INTO redemptions (id, household_id, reward_id, user_id, title, cost, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, req.householdId, reward.id, req.user.sub, reward.title, reward.cost, status, ts);
+        .run(id, req.householdId, reward.id, userId, reward.title, reward.cost, status, ts);
       addLedger(db, who, { reason: 'reward_redeemed', refId: id, coins: -reward.cost, at: ts });
       const row = findRedemption(id, req.householdId)!;
-      recordEvents(db, req.householdId, [{ type: 'reward_redeemed', userId: req.user.sub, payload: toRedemption(row) }]);
+      recordEvents(db, req.householdId, [{ type: 'reward_redeemed', userId: userId, payload: toRedemption(row) }]);
       return row;
     });
 

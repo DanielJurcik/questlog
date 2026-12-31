@@ -11,7 +11,7 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 | 1 | Backend foundation: auth, households, lists, tasks, OpenAPI | ✅ done |
 | 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | ✅ done |
 | 3 | Web app (mobile-first PWA) | ✅ core done (offline edits + web push still to do) |
-| 4 | Home Assistant integration + Lovelace card | next |
+| 4 | Home Assistant integration + Lovelace card | ✅ done (not yet run inside a real Home Assistant) |
 | 5 | Polish, Home Assistant add-on | |
 | 6 | iOS app via Capacitor (optional) | |
 
@@ -33,6 +33,8 @@ web/              React + Vite + Tailwind PWA (iPhone-first, Capacitor-ready)
   src/screens/    Tasks, Quests, Rewards, Family, Settings, sign-in
   src/platform/   storage / haptics seam (swap for Capacitor plugins later)
   src/realtime.ts live updates over the event stream
+custom_components/questlog/   Home Assistant integration (HACS-ready), bundled dashboard card
+home-assistant/   integration docs, card source, examples, tests — see home-assistant/README.md
 docs/PROMPT.md    product spec
 ```
 
@@ -46,8 +48,21 @@ npm run dev          # API on :8080 + web dev server on http://localhost:5173 (p
 npm run seed -w backend   # optional demo household: dana@questlog.test / milo@questlog.test, password questlog-demo
 npm test
 npm run typecheck
-npm run build        # builds web/dist; the API server then serves it at http://localhost:8080
+npm run build        # server bundle (backend/build), web app (web/dist), Home Assistant card
+npm start            # production server on http://localhost:8080, serving the web app too
 ```
+
+### Memory
+
+The production server is a single bundled file run with `--lite-mode --max-semi-space-size=1`
+(see `backend/package.json` → `start`, and the Dockerfile). Measured with `npm run measure-memory -w backend`:
+
+| | Idle | After 200 tasks + 200 reads |
+|---|---|---|
+| Development (`npm run dev`, TypeScript run directly) | ~118 MB | ~138 MB |
+| Production build | ~76 MB | ~82 MB (peak ~96 MB) |
+
+`/api/openapi.json` is off in production to save memory; set `API_DOCS=true` to turn it on.
 
 API docs: `GET /api/openapi.json` (OpenAPI 3, generated from the route schemas).
 
@@ -92,6 +107,7 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 | GET | `/gamification/household` | per-member stats + weekly leaderboard |
 | GET | `/gamification/events?after=<seq>` | event feed for polling (Home Assistant) |
 | GET | `/stream` | Server-Sent Events: live gamification events + change hints |
+| GET/POST | `/tokens`, DELETE `/tokens/:id` | long-lived API tokens (`ql_…`) for Home Assistant |
 | PATCH | `/gamification/settings` | `enabled` (focus mode), `leaderboard` opt-in |
 | POST | `/gamification/award` | admin bonus XP/coins |
 | GET/POST | `/rewards`, PATCH/DELETE `/rewards/:id` | reward shop (admins manage) |

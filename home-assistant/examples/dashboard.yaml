@@ -1,0 +1,23 @@
+# A QuestLog dashboard view. Add it in a dashboard's raw configuration editor,
+# or build the same thing card by card in the UI.
+title: Chores
+path: chores
+type: sections
+sections:
+  - type: grid
+    cards:
+      # Leaderboard + tap-to-complete chores. The card ships with the integration.
+      - type: custom:questlog-card
+        todo_entity: todo.chores
+        title: Chores
+        max_items: 8
+  - type: grid
+    cards:
+      - type: todo-list
+        entity: todo.chores
+      - type: tile
+        entity: binary_sensor.milo_daily_goal_reached
+      - type: tile
+        entity: sensor.milo_streak
+      - type: tile
+        entity: sensor.milo_coins

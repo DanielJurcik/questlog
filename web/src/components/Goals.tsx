@@ -41,7 +41,7 @@ export function GoalCard({
 }) {
   const { done, total } = goal.subtasks;
   const category = categories.find((c) => c.id === goal.categoryId);
-  const meta = [category?.name, goal.dueAt && formatDue(goal.dueAt)].filter(Boolean).join(', ');
+  const meta = [goal.priority === 'high' && 'High priority', category?.name, goal.dueAt && formatDue(goal.dueAt)].filter(Boolean).join(', ');
   return (
     <li
       className={`goal-card relative flex min-h-[230px] shrink-0 snap-center flex-col overflow-hidden rounded-[32px] p-6 sm:w-auto lg:min-h-[260px] ${wide ? 'w-full sm:col-span-2' : 'w-[84%]'}`}

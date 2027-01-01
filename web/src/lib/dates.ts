@@ -15,12 +15,14 @@ export function bucketOf(task: Task, now = new Date()): Bucket {
   return 'upcoming';
 }
 
-/** Due date first (soonest), then manual position, then creation. */
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
+
+/** Due date first (soonest), then priority (high first), then manual position, then creation. */
 export function byDue(a: Task, b: Task): number {
   if (a.dueAt && b.dueAt && a.dueAt !== b.dueAt) return Date.parse(a.dueAt) - Date.parse(b.dueAt);
   if (a.dueAt && !b.dueAt) return -1;
   if (!a.dueAt && b.dueAt) return 1;
-  return a.position - b.position || a.createdAt.localeCompare(b.createdAt);
+  return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.position - b.position || a.createdAt.localeCompare(b.createdAt);
 }
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });

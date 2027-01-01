@@ -1,31 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { Category, List, Member, Priority, Task } from '../api/types.ts';
+import type { Category, List, Member, Task } from '../api/types.ts';
 import { DifficultyPicker } from './DifficultyPicker.tsx';
 import { CategoryPicker } from './CategoryDot.tsx';
+import { PriorityPicker } from './Priority.tsx';
 import { useTaskActions } from '../api/queries.ts';
 import { fromLocalInput, toLocalInput } from '../lib/dates.ts';
 import { Close } from './icons.tsx';
-
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-[14px] font-bold text-ink-soft">{label}</legend>
-      <div className="flex rounded-full border-2 border-line p-0.5">
-        {options.map(([v, text]) => (
-          <button
-            type="button"
-            key={v}
-            aria-pressed={value === v}
-            onClick={() => onChange(v)}
-            className={`flex-1 rounded-full py-2 text-[15px] font-bold ${value === v ? 'bg-moss text-moss-ink' : 'text-ink-soft'}`}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block">
@@ -130,12 +110,10 @@ export function TaskSheet({
           <Field label="Due">
             <input type="datetime-local" value={draft.due} onChange={(e) => set('due', e.target.value)} className={inputClass} />
           </Field>
-          <Segmented<Priority>
-            label="Priority"
-            value={draft.priority}
-            options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]}
-            onChange={(v) => set('priority', v)}
-          />
+          <fieldset>
+            <legend className="mb-1.5 text-[14px] font-bold text-ink-soft">Priority (higher earns more XP)</legend>
+            <PriorityPicker value={draft.priority} onChange={(v) => set('priority', v)} />
+          </fieldset>
           <fieldset>
             <legend className="mb-1.5 text-[14px] font-bold text-ink-soft">Difficulty (harder earns more XP)</legend>
             <DifficultyPicker value={draft.difficulty} onChange={(v) => set('difficulty', v)} showXp />

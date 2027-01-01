@@ -129,22 +129,22 @@ export function addSampleData(db: DatabaseSync, householdId: string, userId: str
   return { tasks: count };
 }
 
-const HABITS: [string, number, string][] = [
-  ['Drink 8 glasses of water', 7, 'Fitness'],
-  ['Read for 20 minutes', 5, 'Life admin'],
-  ['Stretch in the morning', 3, 'Fitness'],
+const HABITS: [string, number, string, 'low' | 'medium' | 'high'][] = [
+  ['Drink 8 glasses of water', 7, 'Fitness', 'high'],
+  ['Read for 20 minutes', 5, 'Life admin', 'medium'],
+  ['Stretch in the morning', 3, 'Fitness', 'low'],
 ];
 
 /** Example habits for one member, with a few days already checked so streaks show. No XP is paid for them. */
 export function addSampleHabits(db: DatabaseSync, householdId: string, userId: string, today: string): void {
   const have = new Set((db.prepare('SELECT title FROM habits WHERE household_id = ? AND user_id = ?').all(householdId, userId) as { title: string }[]).map((h) => h.title));
   let position = have.size;
-  HABITS.forEach(([title, target, category], i) => {
+  HABITS.forEach(([title, target, category, priority], i) => {
     if (have.has(title)) return;
     const id = newId();
     const categoryId = (db.prepare('SELECT id FROM categories WHERE household_id = ? AND name = ? COLLATE NOCASE').get(householdId, category) as { id: string } | undefined)?.id ?? null;
-    db.prepare('INSERT INTO habits (id, household_id, user_id, category_id, title, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, householdId, userId, categoryId, title, target, position++, now());
+    db.prepare('INSERT INTO habits (id, household_id, user_id, category_id, title, priority, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, householdId, userId, categoryId, title, priority, target, position++, now());
     // A believable past: most recent days done, with a gap or two further back.
     for (let back = 1; back <= 30; back++) {
       if ((back * (i + 3)) % (target >= 7 ? 11 : 3) === 0) continue;

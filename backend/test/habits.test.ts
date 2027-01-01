@@ -35,6 +35,7 @@ test('checking in pays XP once a day, levels the habit up on its own, and unchec
   const cat = (await app.inject({ method: 'POST', url: '/api/categories', headers, payload: { name: 'Fitness' } })).json();
   const habit = (await app.inject({ method: 'POST', url: '/api/habits', headers, payload: { title: 'Stretch', categoryId: cat.id } })).json();
   assert.equal(habit.targetPerWeek, 7);
+  assert.equal(habit.priority, 'medium');
   assert.equal(habit.doneToday, false);
 
   const checked = (await app.inject({ method: 'POST', url: `/api/habits/${habit.id}/checkins`, headers })).json();
@@ -60,6 +61,20 @@ test('checking in pays XP once a day, levels the habit up on its own, and unchec
   assert.equal(unchecked.doneToday, false);
   me = (await app.inject({ url: '/api/gamification/me', headers })).json();
   assert.equal(me.xp, 10, 'only yesterday’s check-in is left');
+  await app.close();
+});
+
+test('high-priority habits come first', async () => {
+  const app = await testApp();
+  const { headers } = await registerUser(app);
+  for (const [title, priority] of [['Floss', 'low'], ['Meds', 'high'], ['Read', undefined]]) {
+    await app.inject({ method: 'POST', url: '/api/habits', headers, payload: { title, ...(priority && { priority }) } });
+  }
+  const order = (await app.inject({ url: '/api/habits', headers })).json().map((h: { title: string }) => h.title);
+  assert.deepEqual(order, ['Meds', 'Read', 'Floss']);
+  const floss = (await app.inject({ url: '/api/habits', headers })).json()[2];
+  const patched = (await app.inject({ method: 'PATCH', url: `/api/habits/${floss.id}`, headers, payload: { priority: 'high' } })).json();
+  assert.equal(patched.priority, 'high');
   await app.close();
 });
 

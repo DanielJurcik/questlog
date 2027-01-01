@@ -9,6 +9,9 @@
   the last week can be filled in afterwards. Each habit shows its week and a 12-week history.
 - Bad habits: track something you want to stop. Log a slip when it happens and it costs XP and
   coins (small, medium or large; never below zero), and the card counts your days clean.
+- Priority: pick low, medium or high right in the add box, and high and low tasks show a flag.
+  Tasks due at the same time list high priority first. Habits have a priority too; high ones are
+  listed first.
 - Undo: an Undo button appears after completing a task, and the new History view lists everything
   completed, by day, with who did it and the XP earned. Undo takes the XP and coins back.
 - Settings → Household data (admins): add sample data (including habits) to try things out, or remove all data to

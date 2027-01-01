@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react';
 import type { Category, Member, Task } from '../api/types.ts';
 import { CategoryChip } from './CategoryDot.tsx';
 import { difficultyLabel } from './DifficultyPicker.tsx';
+import { PriorityFlag } from './Priority.tsx';
 import { formatDue } from '../lib/dates.ts';
 import { haptics } from '../platform/index.ts';
 import { Check } from './icons.tsx';
@@ -80,6 +81,7 @@ export function TaskRow({
             {task.title}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-soft">
+            <PriorityFlag priority={task.priority} />
             {goalTitle && <span className="font-bold text-ink">{goalTitle}</span>}
             {category && <CategoryChip category={category} />}
             {task.dueAt && <span className={overdue ? 'font-bold text-berry' : ''}>{formatDue(task.dueAt)}</span>}

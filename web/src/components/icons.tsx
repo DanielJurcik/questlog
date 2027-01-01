@@ -99,3 +99,9 @@ export const Leaf = (p: P) => (
     <path d="M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14Zm0 0 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+export const Flag = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M6 21V4m0 0h10.5l-2 4 2 4H6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="currentColor" fillOpacity=".2" />
+  </svg>
+);

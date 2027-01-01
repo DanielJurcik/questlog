@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import type { Category, Habit, HabitKind, Severity } from '../api/types.ts';
+import type { Category, Habit, HabitKind, Priority, Severity } from '../api/types.ts';
 import { useCategories, useHabitActions, useHabits } from '../api/queries.ts';
 import { CategoryChip, CategoryPicker, textOn } from '../components/CategoryDot.tsx';
 import { useCelebrations } from '../components/Celebrations.tsx';
 import { Check, Flame, Leaf, Minus, Plus } from '../components/icons.tsx';
 import { haptics } from '../platform/index.ts';
+import { PriorityFlag, PriorityPicker } from '../components/Priority.tsx';
 
 const FREQUENCIES: [number, string][] = [
   [7, 'Every day'],
@@ -145,6 +146,7 @@ function HabitCard({ habit, categories }: { habit: Habit; categories: Category[]
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="min-w-0 flex-1 text-left">
           <span className="block font-display text-[21px] leading-tight font-bold">{habit.title}</span>
           <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-soft">
+            <PriorityFlag priority={habit.priority} />
             {category && <CategoryChip category={category} />}
             {bad ? (
               <span>
@@ -229,6 +231,7 @@ function HabitEditor({ habit, categories, onDone }: { habit: Habit; categories: 
   const [target, setTarget] = useState(habit.targetPerWeek);
   const [severity, setSeverity] = useState<Severity>(habit.penalty?.severity ?? 'medium');
   const [categoryId, setCategoryId] = useState<string | null>(habit.categoryId);
+  const [priority, setPriority] = useState<Priority>(habit.priority);
   const bad = habit.kind === 'bad';
   return (
     <form
@@ -239,6 +242,7 @@ function HabitEditor({ habit, categories, onDone }: { habit: Habit; categories: 
           id: habit.id,
           title: title.trim() || habit.title,
           categoryId,
+          priority,
           ...(bad ? { severity } : { targetPerWeek: target }),
         });
         onDone();
@@ -249,6 +253,10 @@ function HabitEditor({ habit, categories, onDone }: { habit: Habit; categories: 
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-2xl border-2 border-line bg-ground px-4 py-2.5 text-[17px] outline-none focus:border-ink" />
       </label>
       {bad ? <SeverityPicker value={severity} onChange={setSeverity} /> : <FrequencyPicker value={target} onChange={setTarget} />}
+      <div>
+        <p className="mb-1.5 text-[14px] font-bold text-ink-soft">Priority (high ones are listed first)</p>
+        <PriorityPicker value={priority} onChange={setPriority} size="small" />
+      </div>
       {categories.length > 0 && (
         <fieldset className="min-w-0">
           <legend className="mb-1 text-[14px] font-bold text-ink-soft">Category</legend>
@@ -307,6 +315,7 @@ function NewHabit({ categories }: { categories: Category[] }) {
   const [title, setTitle] = useState('');
   const [target, setTarget] = useState(7);
   const [severity, setSeverity] = useState<Severity>('medium');
+  const [priority, setPriority] = useState<Priority>('medium');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -315,8 +324,9 @@ function NewHabit({ categories }: { categories: Category[] }) {
     if (!title.trim()) return;
     setError(null);
     try {
-      await actions.create.mutateAsync({ title: title.trim(), kind, targetPerWeek: target, categoryId, ...(kind === 'bad' && { severity }) });
+      await actions.create.mutateAsync({ title: title.trim(), kind, priority, targetPerWeek: target, categoryId, ...(kind === 'bad' && { severity }) });
       setTitle('');
+      setPriority('medium');
       setTarget(7);
       setCategoryId(null);
     } catch (err) {
@@ -369,6 +379,7 @@ function NewHabit({ categories }: { categories: Category[] }) {
       {title && (
         <div className="mt-3 space-y-2">
           {kind === 'good' ? <FrequencyPicker value={target} onChange={setTarget} /> : <SeverityPicker value={severity} onChange={setSeverity} />}
+          <PriorityPicker value={priority} onChange={setPriority} size="small" />
           {categories.length > 0 && <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} size="small" />}
         </div>
       )}

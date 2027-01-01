@@ -229,6 +229,7 @@ const migrations: string[] = [
     title           TEXT NOT NULL,
     kind            TEXT NOT NULL DEFAULT 'good' CHECK (kind IN ('good', 'bad')),
     penalty         INTEGER NOT NULL DEFAULT 0 CHECK (penalty >= 0),
+    priority        TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),
     target_per_week INTEGER NOT NULL DEFAULT 7 CHECK (target_per_week BETWEEN 1 AND 7),
     position        INTEGER NOT NULL DEFAULT 0,
     created_at      TEXT NOT NULL

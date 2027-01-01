@@ -191,6 +191,8 @@ export interface Habit {
   title: string;
   /** Good: build it, each check-in earns XP. Bad: break it, each slip costs XP and coins. */
   kind: HabitKind;
+  /** Orders the list, high first. Doesn't change XP. */
+  priority: Priority;
   penalty: { xp: number; coins: number; severity: Severity } | null;
   /** Good habits level up on their own. */
   level: { level: number; title: string; xpIntoLevel: number; xpForNextLevel: number } | null;

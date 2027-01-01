@@ -7,15 +7,17 @@ import { RULES, coinsFor, levelFor, skillProgress } from '../gamification/rules.
 import { dayDiff, localDay } from '../gamification/time.ts';
 
 type Kind = 'good' | 'bad';
+type Priority = 'low' | 'medium' | 'high';
 type Severity = 'small' | 'medium' | 'large';
-interface HabitRow { id: string; user_id: string; category_id: string | null; title: string; kind: Kind; penalty: number; target_per_week: number; position: number; created_at: string }
-interface HabitBody { title: string; kind?: Kind; severity?: Severity; targetPerWeek?: number; categoryId?: string | null; position?: number }
+interface HabitRow { id: string; user_id: string; category_id: string | null; title: string; kind: Kind; penalty: number; priority: Priority; target_per_week: number; position: number; created_at: string }
+interface HabitBody { title: string; kind?: Kind; priority?: Priority; severity?: Severity; targetPerWeek?: number; categoryId?: string | null; position?: number }
 interface IdParams { id: string }
 interface CheckinParams { id: string; day: string }
 
 const props = {
   title: { type: 'string', minLength: 1, maxLength: 200 },
   kind: { type: 'string', enum: ['good', 'bad'] },
+  priority: { type: 'string', enum: ['low', 'medium', 'high'] },
   severity: { type: 'string', enum: ['small', 'medium', 'large'] },
   targetPerWeek: { type: 'integer', minimum: 1, maximum: 7 },
   categoryId: { type: ['string', 'null'] },
@@ -58,6 +60,7 @@ export async function habitRoutes(app: FastifyInstance) {
       id: h.id,
       title: h.title,
       kind: h.kind,
+      priority: h.priority,
       /** Bad habits: XP lost per slip, and its size. */
       penalty: good ? null : { xp: h.penalty, coins: coinsFor(h.penalty), severity: severityOf(h.penalty) },
       /** Good habits level up on their own, like a skill. */
@@ -77,7 +80,9 @@ export async function habitRoutes(app: FastifyInstance) {
   app.get('/', { schema: { tags: ['habits'] } }, async (req) => {
     const today = localDay(now(), userTimezone(db, req.user.sub));
     const rows = db
-      .prepare('SELECT * FROM habits WHERE household_id = ? AND user_id = ? ORDER BY position, created_at')
+      // Priority only orders the list (high first); it doesn't change XP or slip costs.
+      .prepare(`SELECT * FROM habits WHERE household_id = ? AND user_id = ?
+                ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, position, created_at`)
       .all(req.householdId, req.user.sub) as unknown as HabitRow[];
     return rows.map((h) => toHabit(h, today));
   });
@@ -93,8 +98,8 @@ export async function habitRoutes(app: FastifyInstance) {
         b.position ?? (db.prepare('SELECT COUNT(*) AS n FROM habits WHERE household_id = ? AND user_id = ?').get(req.householdId, req.user.sub) as { n: number }).n;
       const kind = b.kind ?? 'good';
       const penalty = kind === 'bad' ? RULES.badHabitPenalty[b.severity ?? 'medium'] : 0;
-      db.prepare('INSERT INTO habits (id, household_id, user_id, category_id, title, kind, penalty, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, req.householdId, req.user.sub, b.categoryId ?? null, b.title, kind, penalty, b.targetPerWeek ?? 7, position, now());
+      db.prepare('INSERT INTO habits (id, household_id, user_id, category_id, title, kind, penalty, priority, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, req.householdId, req.user.sub, b.categoryId ?? null, b.title, kind, penalty, b.priority ?? 'medium', b.targetPerWeek ?? 7, position, now());
       const today = localDay(now(), userTimezone(db, req.user.sub));
       return reply.code(201).send(toHabit(find(id, req.householdId, req.user.sub)!, today));
     },
@@ -110,9 +115,10 @@ export async function habitRoutes(app: FastifyInstance) {
       if (!categoryOk(b.categoryId, req.householdId)) return reply.code(400).send({ error: 'Unknown category' });
       // A habit stays good or bad; only a bad habit's cost can change.
       const penalty = habit.kind === 'bad' && b.severity ? RULES.badHabitPenalty[b.severity] : habit.penalty;
-      db.prepare('UPDATE habits SET title = ?, penalty = ?, target_per_week = ?, category_id = ?, position = ? WHERE id = ?').run(
+      db.prepare('UPDATE habits SET title = ?, penalty = ?, priority = ?, target_per_week = ?, category_id = ?, position = ? WHERE id = ?').run(
         b.title ?? habit.title,
         penalty,
+        b.priority ?? habit.priority,
         b.targetPerWeek ?? habit.target_per_week,
         b.categoryId !== undefined ? b.categoryId : habit.category_id,
         b.position ?? habit.position,

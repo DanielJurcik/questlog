@@ -161,6 +161,7 @@ Tuning lives in [backend/src/gamification/rules.ts](backend/src/gamification/rul
 - **Skills**: households create categories (Cooking, Fitness, …). A task's XP also counts toward its category's skill, which has its own gentler level curve (`50 × (n−1)^1.4`) and titles: Novice, Apprentice (3), Adept (5), Expert (8), Master (12).
 - A task pays out **once at a time** (a unique index on the ledger). Undoing a completion removes its XP, coins and quest progress, so completing it again pays again; badges and streak days stay earned.
 - **Habits** (`kind: good`): each check-in pays 10 XP once per habit per day, and levels the habit itself up on the skill curve and titles (separate from category skills). Every-day habits count days in a row; habits aimed at *n* days a week count weeks in a row that reached *n*.
+- **Habit priority** (`low`, `medium`, `high`) only orders the list, high first. Task priority still multiplies XP.
 - **Bad habits** (`kind: bad`): each slip costs 5, 15 or 30 XP (`severity` small, medium, large) plus XP / 10 coins, never taking XP or coins below zero. Removing a slip refunds exactly what it took. The streak is days clean since the last slip.
 - **Levels**: level *n* needs `100 × (n−1)^1.5` total XP (100, 283, 520, 800, …).
 - **Streaks**: complete ≥1 task per local day. Earn a **freeze** every 7 days (max 3); each freeze covers one missed day.

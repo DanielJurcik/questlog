@@ -1,5 +1,5 @@
 name: QuestLog
-version: "0.2.0"
+version: "0.2.1"
 slug: questlog
 description: Gamified household to-do lists with XP, streaks and rewards.
 url: https://github.com/DanielJurcik/questlog

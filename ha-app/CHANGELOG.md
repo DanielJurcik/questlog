@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- Categories are easier to see: pick one with colored buttons when adding or editing a task, and
+  each task shows its category as a colored label. Skill bars use their category's color.
+- The quick-add box gets one focus outline around its whole rounded border.
+- Fixed the task details sheet scrolling sideways when there are many categories.
+
 ## 0.2.0
 
 - Categories: group tasks into categories (Cooking, Fitness, ...); each category is a skill

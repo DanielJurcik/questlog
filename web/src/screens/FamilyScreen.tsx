@@ -78,11 +78,11 @@ export function FamilyScreen() {
         <p className="mt-8 text-ink-soft">Loading…</p>
       ) : (
         <>
-          <ul className="mt-4 divide-y-2 divide-line/70">{ranked.map(row)}</ul>
+          <ul className="mt-4 divide-y divide-line">{ranked.map(row)}</ul>
           {unranked.length > 0 && (
             <>
               <h2 className="mt-8 font-display text-[18px] font-bold text-ink-soft">Not on the leaderboard</h2>
-              <ul className="divide-y-2 divide-line/70">{unranked.map(row)}</ul>
+              <ul className="divide-y divide-line">{unranked.map(row)}</ul>
             </>
           )}
           {members.length === 1 && (
@@ -115,7 +115,7 @@ export function FamilyScreen() {
               <option value="child">Child</option>
               <option value="admin">Admin</option>
             </select>
-            <button type="submit" className="rounded-xl bg-moss px-5 py-2.5 font-display font-bold text-moss-ink">
+            <button type="submit" className="rounded-full bg-moss px-5 py-2.5 font-display font-bold text-moss-ink">
               Add to household
             </button>
           </div>

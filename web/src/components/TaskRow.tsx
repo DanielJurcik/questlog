@@ -15,7 +15,10 @@ export function TaskRow({
   categories,
   onToggle,
   onOpen,
+  goalTitle,
 }: {
+  /** Set when this task is a step of a goal. */
+  goalTitle?: string;
   task: Task;
   done: boolean;
   members: Member[];
@@ -48,7 +51,7 @@ export function TaskRow({
   return (
     <li className={`task-row relative overflow-hidden ${done ? 'task-leaving' : ''}`}>
       <div aria-hidden className="absolute inset-0 flex items-center justify-between px-5 text-[15px] font-bold">
-        <span className={`text-moss transition-opacity ${dx > 20 ? 'opacity-100' : 'opacity-0'}`}>Complete</span>
+        <span className={`text-ink transition-opacity ${dx > 20 ? 'opacity-100' : 'opacity-0'}`}>Complete</span>
         <span className={`text-ink-soft transition-opacity ${dx < -20 ? 'opacity-100' : 'opacity-0'}`}>Details</span>
       </div>
       <div
@@ -67,16 +70,17 @@ export function TaskRow({
           aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
           aria-pressed={done}
           className={`check-box mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-            done ? 'border-moss bg-moss text-moss-ink' : task.priority === 'high' ? 'border-berry' : 'border-ink-soft/60'
+            done ? 'border-transparent bg-line text-ink' : task.priority === 'high' ? 'border-berry' : 'border-ink-soft/60'
           }`}
         >
           {done && <Check width={16} height={16} />}
         </button>
         <button onClick={() => onOpen(task)} className="min-w-0 flex-1 text-left">
-          <span className={`block text-[17px] leading-snug ${done ? 'text-ink-soft line-through decoration-moss/60' : ''}`}>
+          <span className={`block text-[17px] leading-snug ${done ? 'text-ink-soft line-through decoration-ink-soft/60' : ''}`}>
             {task.title}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-soft">
+            {goalTitle && <span className="font-bold text-ink">{goalTitle}</span>}
             {category && <CategoryChip category={category} />}
             {task.dueAt && <span className={overdue ? 'font-bold text-berry' : ''}>{formatDue(task.dueAt)}</span>}
             {task.tags.map((t) => (

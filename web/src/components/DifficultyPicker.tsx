@@ -23,7 +23,7 @@ export function DifficultyPicker({
 }) {
   const small = size === 'small';
   return (
-    <div role="radiogroup" aria-label="Difficulty" className={`flex rounded-xl border-2 border-line p-0.5 ${small ? '' : 'w-full'}`}>
+    <div role="radiogroup" aria-label="Difficulty" className={`flex rounded-full border-2 border-line p-0.5 ${small ? '' : 'w-full'}`}>
       {DIFFICULTIES.map((d) => {
         const selected = value === d.value;
         return (
@@ -33,7 +33,7 @@ export function DifficultyPicker({
             aria-checked={selected}
             key={d.value}
             onClick={() => onChange(d.value)}
-            className={`flex-1 rounded-[9px] font-bold whitespace-nowrap ${small ? 'px-2.5 py-1 text-[14px]' : 'py-2 text-[15px]'} ${
+            className={`flex-1 rounded-full font-bold whitespace-nowrap ${small ? 'px-2.5 py-1 text-[14px]' : 'py-2 text-[15px]'} ${
               selected ? 'bg-moss text-moss-ink' : 'text-ink-soft'
             }`}
           >

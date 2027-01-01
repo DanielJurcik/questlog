@@ -394,6 +394,37 @@ export function onTaskCompleted(db: DatabaseSync, who: Who, task: CompletedTask,
   return events;
 }
 
+/**
+ * Reverses a completion that `who` was credited for: takes back the task's XP and coins and the quest progress
+ * it gave. Badges, streak days and finished quests stay earned. The task can pay out again when completed again,
+ * so undoing a mistake costs nothing. Call inside the transaction that reopens the task.
+ */
+export function onTaskUncompleted(db: DatabaseSync, who: Who, task: CompletedTask, completedAt: string): GameEvent[] {
+  const entry = db
+    .prepare("SELECT id, xp, coins FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND ref_id = ?")
+    .get(who.householdId, who.userId, task.id) as { id: string; xp: number; coins: number } | undefined;
+  if (!entry) return [];
+  const before = balances(db, who);
+  db.prepare('DELETE FROM xp_ledger WHERE id = ?').run(entry.id);
+
+  const timeZone = userTimezone(db, who.userId);
+  const day = localDay(completedAt, timeZone);
+  const taskForQuests = { ...task, tags: JSON.parse(task.tags) as string[] };
+  for (const quest of activeQuests(db, who, day)) {
+    if (quest.completed_at || quest.progress === 0) continue;
+    const template = QUEST_TEMPLATES.find((t) => t.id === quest.template_id);
+    if (!template || !questMatches(template.filter, taskForQuests, completedAt, timeZone)) continue;
+    db.prepare('UPDATE quests SET progress = progress - 1 WHERE id = ?').run(quest.id);
+  }
+
+  const after = balances(db, who);
+  const events: GameEvent[] = [
+    { type: 'task_uncompleted', userId: who.userId, payload: { taskId: task.id, title: task.title, xp: after.xp - before.xp, coins: after.coins - before.coins } },
+  ];
+  recordEvents(db, who.householdId, events);
+  return events;
+}
+
 /** Admin bonus (or penalty). Not deduplicated: every call is a new ledger entry. */
 export function awardManual(db: DatabaseSync, who: Who, xp: number, coins: number, note: string | null): GameEvent[] {
   const before = balances(db, who);

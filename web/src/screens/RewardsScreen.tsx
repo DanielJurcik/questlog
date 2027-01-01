@@ -48,7 +48,7 @@ export function RewardsScreen() {
       {isAdmin && pending.length > 0 && (
         <section className="mt-8 rounded-3xl border-2 border-marigold p-5">
           <h2 className="font-display text-[20px] font-bold">Waiting for your approval</h2>
-          <ul className="mt-2 divide-y-2 divide-line/70">
+          <ul className="mt-2 divide-y divide-line">
             {pending.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3 py-3">
                 <p className="flex-1 text-[17px]">
@@ -57,7 +57,7 @@ export function RewardsScreen() {
                 <button onClick={() => run(actions.decide.mutateAsync({ id: r.id, decision: 'reject' }))} className="rounded-xl px-3 py-2 font-bold text-ink-soft hover:bg-line/60">
                   Decline
                 </button>
-                <button onClick={() => run(actions.decide.mutateAsync({ id: r.id, decision: 'approve' }))} className="rounded-xl bg-moss px-4 py-2 font-bold text-moss-ink">
+                <button onClick={() => run(actions.decide.mutateAsync({ id: r.id, decision: 'approve' }))} className="rounded-full bg-moss px-4 py-2 font-bold text-moss-ink">
                   Approve
                 </button>
               </li>
@@ -74,7 +74,7 @@ export function RewardsScreen() {
             {isAdmin ? 'No rewards yet. Add the first one below, like “30 minutes of gaming”.' : 'No rewards yet. Ask a household admin to add some.'}
           </p>
         ) : (
-          <ul className="divide-y-2 divide-line/70">
+          <ul className="divide-y divide-line">
             {rewards.data!.map((r) => {
               const short = r.cost - coins;
               return (
@@ -139,7 +139,7 @@ export function RewardsScreen() {
             />
             An admin approves each redemption
           </label>
-          <button type="submit" className="mt-4 rounded-xl bg-moss px-5 py-2.5 font-display font-bold text-moss-ink">
+          <button type="submit" className="mt-4 rounded-full bg-moss px-5 py-2.5 font-display font-bold text-moss-ink">
             Add reward
           </button>
         </form>
@@ -148,7 +148,7 @@ export function RewardsScreen() {
       {redemptions.length > 0 && (
         <section className="mt-10">
           <h2 className="font-display text-[20px] font-bold">History</h2>
-          <ul className="mt-2 divide-y-2 divide-line/70">
+          <ul className="mt-2 divide-y divide-line">
             {redemptions.map((r) => (
               <li key={r.id} className="flex justify-between gap-4 py-3 text-[15px]">
                 <span>

@@ -4,6 +4,7 @@ import type {
   ApiToken,
   Category,
   GameEvent,
+  HistoryEntry,
   HouseholdSummary,
   List,
   Me,
@@ -22,6 +23,8 @@ export const keys = {
   tasks: ['tasks'],
   openTasks: ['tasks', 'open'],
   doneTasks: ['tasks', 'completed'],
+  history: ['tasks', 'history'],
+  steps: (goalId: string) => ['tasks', 'steps', goalId],
   profile: ['profile'],
   household: ['household'],
   members: ['members'],
@@ -36,6 +39,14 @@ export const useLists = () => useQuery({ queryKey: keys.lists, queryFn: () => ap
 export const useOpenTasks = () => useQuery({ queryKey: keys.openTasks, queryFn: () => api<Task[]>('/tasks?status=open') });
 export const useDoneTasks = (enabled: boolean) =>
   useQuery({ queryKey: keys.doneTasks, queryFn: () => api<Task[]>('/tasks?status=completed'), enabled });
+export const useHistory = () => useQuery({ queryKey: keys.history, queryFn: () => api<HistoryEntry[]>('/tasks/history?limit=100') });
+/** A goal's steps, done ones included. */
+export const useSteps = (goalId: string | null) =>
+  useQuery({
+    queryKey: keys.steps(goalId ?? ''),
+    queryFn: () => api<Task[]>(`/tasks?parentId=${goalId}&status=all`),
+    enabled: !!goalId,
+  });
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api<Profile>('/gamification/me') });
 export const useHousehold = () =>
   useQuery({ queryKey: keys.household, queryFn: () => api<HouseholdSummary>('/gamification/household') });
@@ -101,7 +112,15 @@ export function useTaskActions() {
         qc.invalidateQueries({ queryKey: keys.household });
       },
     }),
-    reopen: useMutation({ mutationFn: (id: string) => api<Task>(`/tasks/${id}/uncomplete`, { method: 'POST' }), onSuccess: refresh }),
+    /** Undo a completion; whoever was credited loses its XP and coins. */
+    reopen: useMutation({
+      mutationFn: (id: string) => api<Task & { events: GameEvent[] }>(`/tasks/${id}/uncomplete`, { method: 'POST' }),
+      onSuccess: () => {
+        refresh();
+        qc.invalidateQueries({ queryKey: keys.profile });
+        qc.invalidateQueries({ queryKey: keys.household });
+      },
+    }),
   };
 }
 
@@ -167,6 +186,20 @@ export function useAccountActions() {
         qc.invalidateQueries({ queryKey: keys.members });
         qc.invalidateQueries({ queryKey: keys.household });
       },
+    }),
+  };
+}
+
+export function useDataActions() {
+  const qc = useQueryClient();
+  return {
+    addSample: useMutation({
+      mutationFn: () => api<{ tasks: number }>('/household/sample-data', { method: 'POST' }),
+      onSuccess: () => qc.invalidateQueries(),
+    }),
+    deleteAll: useMutation({
+      mutationFn: () => api<void>('/household/delete-all-data', { method: 'POST', body: { confirm: 'delete everything' } }),
+      onSuccess: () => qc.invalidateQueries(),
     }),
   };
 }

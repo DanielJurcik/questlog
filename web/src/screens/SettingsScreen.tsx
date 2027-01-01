@@ -4,6 +4,7 @@ import { getHouseholdId, getServerUrl, setHouseholdId, setServerUrl, signOut } f
 import { useAccountActions, useMe, useProfile } from '../api/queries.ts';
 import { HomeAssistantSettings } from '../components/HomeAssistantSettings.tsx';
 import { CategorySettings } from '../components/CategorySettings.tsx';
+import { DataSettings } from '../components/DataSettings.tsx';
 
 const timezones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
@@ -54,7 +55,7 @@ export function SettingsScreen() {
         </p>
       )}
 
-      <section className="mt-6 divide-y-2 divide-line/70">
+      <section className="mt-6 divide-y divide-line">
         <Toggle
           label="Focus mode"
           detail="Hide XP, quests, badges and celebrations. Progress still counts quietly in the background."
@@ -80,9 +81,9 @@ export function SettingsScreen() {
         >
           <label className="flex-1">
             <span className="mb-1.5 block text-[14px] font-bold text-ink-soft">Name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px] outline-none focus:border-moss" />
+            <input value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-2xl border-2 border-line bg-surface px-4 py-2.5 text-[17px] outline-none focus:border-moss" />
           </label>
-          <button type="submit" className="self-end rounded-xl bg-moss px-4 py-2.5 font-bold text-moss-ink">
+          <button type="submit" className="self-end rounded-full bg-moss px-4 py-2.5 font-bold text-moss-ink">
             Save name
           </button>
         </form>
@@ -91,7 +92,7 @@ export function SettingsScreen() {
           <select
             value={me.user.timezone}
             onChange={(e) => updateMe.mutate({ timezone: e.target.value }, { onSuccess: () => flash('Timezone saved') })}
-            className="w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px]"
+            className="w-full rounded-2xl border-2 border-line bg-surface px-4 py-2.5 text-[17px]"
           >
             {(timezones.includes(me.user.timezone) ? timezones : [me.user.timezone, ...timezones]).map((tz) => (
               <option key={tz}>{tz}</option>
@@ -128,6 +129,8 @@ export function SettingsScreen() {
 
       <HomeAssistantSettings isAdmin={me.households.find((h) => h.id === me.activeHouseholdId)?.role === 'admin'} />
 
+      {me.households.find((h) => h.id === me.activeHouseholdId)?.role === 'admin' && <DataSettings />}
+
       <section className="mt-8">
         <h2 className="font-display text-[22px] font-bold">Server</h2>
         <form
@@ -145,17 +148,17 @@ export function SettingsScreen() {
               onChange={(e) => setServer(e.target.value)}
               placeholder="http://homeassistant.local:8080"
               inputMode="url"
-              className="w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px] outline-none focus:border-moss"
+              className="w-full rounded-2xl border-2 border-line bg-surface px-4 py-2.5 text-[17px] outline-none focus:border-moss"
             />
           </label>
-          <button type="submit" className="self-end rounded-xl border-2 border-line px-4 py-2 font-bold" disabled={server === getServerUrl()}>
+          <button type="submit" className="self-end rounded-full border-2 border-line px-4 py-2 font-bold" disabled={server === getServerUrl()}>
             Switch server
           </button>
         </form>
         <p className="mt-2 text-[14px] text-ink-soft">Switching server signs you out.</p>
       </section>
 
-      <button onClick={signOut} className="mt-10 rounded-xl border-2 border-line px-5 py-2.5 font-bold text-berry">
+      <button onClick={signOut} className="mt-10 rounded-full border-2 border-line px-5 py-2.5 font-bold text-berry">
         Sign out
       </button>
     </div>

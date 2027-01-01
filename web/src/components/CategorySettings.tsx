@@ -54,7 +54,7 @@ function CategoryRow({ category, canEdit }: { category: Category; canEdit: boole
           <ColorSwatches value={color} onChange={setColor} />
           {error && <p className="text-[15px] font-bold text-berry">{error}</p>}
           <div className="flex gap-3">
-            <button type="submit" className="rounded-xl bg-moss px-4 py-2 font-bold text-moss-ink">
+            <button type="submit" className="rounded-full bg-moss px-4 py-2 font-bold text-moss-ink">
               Save category
             </button>
             <button type="button" onClick={() => setEditing(false)} className="rounded-xl px-3 py-2 font-bold text-ink-soft">
@@ -119,7 +119,7 @@ export function CategorySettings({ canEdit }: { canEdit: boolean }) {
         Each category is a skill. A finished task's XP also levels up the skill of its category, from Novice to Master.
       </p>
       {categories.length > 0 && (
-        <ul className="mt-2 divide-y-2 divide-line/70">
+        <ul className="mt-2 divide-y divide-line">
           {categories.map((c) => (
             <CategoryRow key={c.id} category={c} canEdit={canEdit} />
           ))}
@@ -139,7 +139,7 @@ export function CategorySettings({ canEdit }: { canEdit: boolean }) {
           </label>
           <ColorSwatches value={color} onChange={setColor} />
           {error && <p className="text-[15px] font-bold text-berry">{error}</p>}
-          <button type="submit" disabled={!name.trim()} className="rounded-xl bg-moss px-5 py-2.5 font-display font-bold text-moss-ink disabled:opacity-50">
+          <button type="submit" disabled={!name.trim()} className="rounded-full bg-moss px-5 py-2.5 font-display font-bold text-moss-ink disabled:opacity-50">
             Add category
           </button>
         </form>

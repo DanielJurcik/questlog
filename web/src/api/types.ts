@@ -5,6 +5,10 @@ export type Role = 'admin' | 'member' | 'child';
 export interface Task {
   id: string;
   listId: string;
+  /** Set on a step of a goal. */
+  parentId: string | null;
+  /** A task with any steps is a goal. */
+  subtasks: { total: number; done: number };
   categoryId: string | null;
   title: string;
   notes: string;
@@ -23,6 +27,7 @@ export interface Task {
 
 export interface TaskInput {
   listId?: string;
+  parentId?: string;
   categoryId?: string | null;
   title?: string;
   notes?: string;
@@ -167,4 +172,12 @@ export interface Redemption {
   createdAt: string;
   decidedBy: string | null;
   decidedAt: string | null;
+}
+
+/** A completed task, with who completed it and what it paid. */
+export interface HistoryEntry extends Task {
+  completedByName: string | null;
+  parentTitle: string | null;
+  xp: number;
+  coins: number;
 }

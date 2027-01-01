@@ -1,10 +1,10 @@
-import { forwardRef, useState, type FormEvent } from 'react';
-import type { Category, Difficulty, Member, TaskInput } from '../api/types.ts';
-import { formatDue } from '../lib/dates.ts';
-import { parseQuickAdd } from '../lib/quickAdd.ts';
-import { DifficultyPicker } from './DifficultyPicker.tsx';
-import { CategoryPicker } from './CategoryDot.tsx';
-import { Plus } from './icons.tsx';
+import { forwardRef, useState, type FormEvent } from "react";
+import type { Category, Difficulty, Member, TaskInput } from "../api/types.ts";
+import { formatDue } from "../lib/dates.ts";
+import { parseQuickAdd } from "../lib/quickAdd.ts";
+import { DifficultyPicker } from "./DifficultyPicker.tsx";
+import { CategoryPicker } from "./CategoryDot.tsx";
+import { Plus } from "./icons.tsx";
 
 export const QuickAdd = forwardRef<
   HTMLInputElement,
@@ -15,22 +15,30 @@ export const QuickAdd = forwardRef<
     defaults: TaskInput;
     placeholder?: string;
   }
->(function QuickAdd({ members, categories, onAdd, defaults, placeholder = 'Add a task' }, ref) {
-  const [text, setText] = useState('');
-  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
-  const [categoryId, setCategoryId] = useState<string>('');
+>(function QuickAdd(
+  { members, categories, onAdd, defaults, placeholder = "Add a task" },
+  ref,
+) {
+  const [text, setText] = useState("");
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy");
+  const [categoryId, setCategoryId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
   const parsed = text.trim() ? parseQuickAdd(text) : null;
   const assignee = parsed?.assigneeName
-    ? members.find((m) => m.name.toLowerCase().startsWith(parsed.assigneeName!.toLowerCase()))
+    ? members.find((m) =>
+        m.name.toLowerCase().startsWith(parsed.assigneeName!.toLowerCase()),
+      )
     : undefined;
   const typedCategory = parsed?.categoryName
-    ? categories.find((c) => c.name.toLowerCase().startsWith(parsed.categoryName!.toLowerCase()))
+    ? categories.find((c) =>
+        c.name.toLowerCase().startsWith(parsed.categoryName!.toLowerCase()),
+      )
     : undefined;
   // Typed shortcuts (~hard, +Cooking) win over the pickers.
   const effectiveDifficulty = parsed?.difficulty ?? difficulty;
-  const effectiveCategory = typedCategory ?? categories.find((c) => c.id === categoryId);
+  const effectiveCategory =
+    typedCategory ?? categories.find((c) => c.id === categoryId);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -47,9 +55,9 @@ export const QuickAdd = forwardRef<
         ...(parsed.dueAt && { dueAt: parsed.dueAt.toISOString() }),
         ...(assignee && { assigneeId: assignee.userId }),
       });
-      setText('');
-      setDifficulty('easy');
-      setCategoryId('');
+      setText("");
+      setDifficulty("easy");
+      setCategoryId("");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -60,14 +68,19 @@ export const QuickAdd = forwardRef<
         parsed.dueAt && formatDue(parsed.dueAt.toISOString()),
         parsed.priority && `${parsed.priority} priority`,
         ...parsed.tags.map((t) => `#${t}`),
-        parsed.assigneeName && (assignee ? `for ${assignee.name}` : `no member called "${parsed.assigneeName}"`),
-        parsed.categoryName && !typedCategory && `no category called "${parsed.categoryName}"`,
+        parsed.assigneeName &&
+          (assignee
+            ? `for ${assignee.name}`
+            : `no member called "${parsed.assigneeName}"`),
+        parsed.categoryName &&
+          !typedCategory &&
+          `no category called "${parsed.categoryName}"`,
       ].filter(Boolean)
     : [];
 
   return (
     <form onSubmit={submit}>
-      <div className="field flex items-center gap-2 rounded-2xl border-2 border-line bg-surface pr-1.5 pl-4 focus-within:border-moss">
+      <div className="field flex items-center gap-2 rounded-full border-2 border-line bg-surface py-1 pr-1 pl-5 focus-within:border-ink">
         <label htmlFor="quick-add" className="sr-only">
           Add a task
         </label>
@@ -79,37 +92,54 @@ export const QuickAdd = forwardRef<
           placeholder={placeholder}
           autoComplete="off"
           enterKeyHint="done"
-          className="min-w-0 flex-1 bg-transparent py-3 text-[17px] outline-none placeholder:text-ink-soft"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[17px] outline-none placeholder:text-ink-soft"
         />
         <button
           type="submit"
           disabled={!parsed?.title}
           aria-label="Add task"
-          className="flex size-10 items-center justify-center rounded-xl bg-moss text-moss-ink disabled:opacity-40"
+          className="flex size-10 items-center justify-center rounded-full bg-moss text-moss-ink disabled:opacity-40"
         >
           <Plus />
         </button>
       </div>
 
-      <div className="mt-2">
-        <DifficultyPicker value={effectiveDifficulty} onChange={setDifficulty} size="small" showXp />
-      </div>
-      {categories.length > 0 && (
-        <div className="mt-1">
-          <CategoryPicker
-            categories={categories}
-            value={effectiveCategory?.id ?? null}
-            onChange={(id) => setCategoryId(id ?? '')}
-            size="small"
-          />
-        </div>
-      )}
+      {/* Options appear once you start typing, so the empty screen stays calm. */}
+      {text && (
+        <>
+          <div className="mt-2">
+            <DifficultyPicker
+              value={effectiveDifficulty}
+              onChange={setDifficulty}
+              size="small"
+              showXp
+            />
+          </div>
+          {categories.length > 0 && (
+            <div className="mt-1">
+              <CategoryPicker
+                categories={categories}
+                value={effectiveCategory?.id ?? null}
+                onChange={(id) => setCategoryId(id ?? "")}
+                size="small"
+              />
+            </div>
+          )}
 
-      {hints.length > 0 && <p className="mt-2 px-1 text-[14px] text-ink-soft">{hints.join(', ')}</p>}
-      {!parsed && !error && (
-        <p className="mt-2 px-1 text-[14px] text-ink-soft">Try “Water plants tomorrow 6pm #home !high ~hard +Garden”</p>
+          {hints.length > 0 ? (
+            <p className="mt-2 px-1 text-[14px] text-ink-soft">
+              {hints.join(", ")}
+            </p>
+          ) : (
+            <p className="mt-2 px-1 text-[14px] text-ink-soft">
+              Shortcuts: “tomorrow 6pm #home !high ~hard +Garden”
+            </p>
+          )}
+        </>
       )}
-      {error && <p className="mt-2 px-1 text-[14px] font-bold text-berry">{error}</p>}
+      {error && (
+        <p className="mt-2 px-1 text-[14px] font-bold text-berry">{error}</p>
+      )}
     </form>
   );
 });

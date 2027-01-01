@@ -213,6 +213,11 @@ const migrations: string[] = [
   ALTER TABLE xp_ledger ADD COLUMN category_id TEXT;
   CREATE INDEX xp_ledger_by_category ON xp_ledger(household_id, user_id, category_id) WHERE category_id IS NOT NULL;
   `,
+  // 5: subtasks. A task with subtasks is a goal; subtasks go when their goal is deleted. One level deep.
+  `
+  ALTER TABLE tasks ADD COLUMN parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE;
+  CREATE INDEX tasks_by_parent ON tasks(parent_id);
+  `,
 ];
 
 export function openDb(path: string): DatabaseSync {

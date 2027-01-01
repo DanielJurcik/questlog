@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Goals: break something big into steps. Goals show as large colored cards with their progress;
+  each step earns XP, and finishing the last step completes the goal for its bonus.
+- Undo: an Undo button appears after completing a task, and the new History view lists everything
+  completed, by day, with who did it and the XP earned. Undo takes the XP and coins back.
+- Settings → Household data (admins): add sample data to try things out, or remove all data to
+  start over. Accounts, members and Home Assistant tokens are kept.
+- A cleaner look: light background, black pill buttons, and the pickers under the add box only
+  appear while you type.
+
 ## 0.2.1
 
 - Categories are easier to see: pick one with colored buttons when adding or editing a task, and

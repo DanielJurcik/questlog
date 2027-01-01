@@ -47,15 +47,16 @@ test('completing a task awards XP, coins, streak and the first achievement', asy
   await app.close();
 });
 
-test('un-completing and completing again does not pay out twice', async () => {
+test('undo and complete again pays the task once, and badges are not paid twice', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
   const done = await createAndComplete(app, headers, { title: 'Dishes' });
   const xpAfterFirst = (await me(app, headers)).xp;
 
   await app.inject({ method: 'POST', url: `/api/tasks/${done.id}/uncomplete`, headers });
+  assert.ok((await me(app, headers)).xp < xpAfterFirst, 'undo takes the task XP back');
   const again = (await app.inject({ method: 'POST', url: `/api/tasks/${done.id}/complete`, headers })).json();
-  assert.deepEqual(again.events, []);
+  assert.ok(!again.events.some((e: { type: string }) => e.type === 'achievement_unlocked'));
   assert.equal((await me(app, headers)).xp, xpAfterFirst);
   await app.close();
 });

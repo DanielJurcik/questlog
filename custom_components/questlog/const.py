@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.const import Platform
 
 DOMAIN = "questlog"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 PLATFORMS: list[Platform] = [Platform.TODO, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.EVENT]
 

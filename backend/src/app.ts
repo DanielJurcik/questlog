@@ -12,6 +12,7 @@ import { rewardRoutes } from './routes/rewards.ts';
 import { householdRoutes } from './routes/household.ts';
 import { streamRoutes } from './routes/stream.ts';
 import { tokenRoutes } from './routes/tokens.ts';
+import { categoryRoutes } from './routes/categories.ts';
 import { sha256 } from './passwords.ts';
 import { now } from './db.ts';
 import { existsSync } from 'node:fs';
@@ -121,6 +122,7 @@ export async function buildApp(
       await api.register(rewardRoutes);
       await api.register(streamRoutes);
       await api.register(tokenRoutes, { prefix: '/tokens' });
+      await api.register(categoryRoutes, { prefix: '/categories' });
     },
     { prefix: '/api' },
   );

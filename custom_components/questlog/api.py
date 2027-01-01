@@ -78,6 +78,9 @@ class QuestLogClient:
     async def get_household(self) -> dict[str, Any]:
         return await self._request("GET", "/gamification/household")
 
+    async def get_categories(self) -> list[dict[str, Any]]:
+        return await self._request("GET", "/categories")
+
     async def get_rewards(self) -> list[dict[str, Any]]:
         return await self._request("GET", "/rewards")
 

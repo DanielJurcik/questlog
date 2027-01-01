@@ -49,7 +49,7 @@ try {
 
   const { accessToken: t } = await call('/auth/register', { method: 'POST', body: JSON.stringify({ email: 'm@example.com', password: 'password123', name: 'M' }) });
   for (let i = 0; i < 200; i++) {
-    const task = await call('/tasks', { method: 'POST', body: JSON.stringify({ title: `Task ${i}`, effort: 'M', tags: ['chores'] }) }, t);
+    const task = await call('/tasks', { method: 'POST', body: JSON.stringify({ title: `Task ${i}`, difficulty: 'medium', tags: ['chores'] }) }, t);
     if (i % 4 === 0) await call(`/tasks/${task.id}/complete`, { method: 'POST', body: '{}' }, t);
   }
   for (let round = 0; round < 50; round++) {

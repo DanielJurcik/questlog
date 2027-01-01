@@ -164,6 +164,55 @@ const migrations: string[] = [
     last_used_at TEXT
   );
   `,
+  // 4: categories (skills) and difficulty instead of size
+  `
+  CREATE TABLE categories (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    color        TEXT,
+    icon         TEXT,
+    position     INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX categories_by_name ON categories(household_id, name COLLATE NOCASE);
+
+  -- Rebuild tasks: effort (S/M/L/XL) becomes difficulty, plus an optional category.
+  CREATE TABLE tasks_v4 (
+    id           TEXT PRIMARY KEY,
+    household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    list_id      TEXT NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    category_id  TEXT REFERENCES categories(id) ON DELETE SET NULL,
+    title        TEXT NOT NULL,
+    notes        TEXT NOT NULL DEFAULT '',
+    due_at       TEXT,
+    priority     TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high')),
+    difficulty   TEXT NOT NULL DEFAULT 'easy' CHECK (difficulty IN ('easy', 'medium', 'hard', 'epic')),
+    tags         TEXT NOT NULL DEFAULT '[]',
+    assignee_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+    position     INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    completed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_by   TEXT NOT NULL REFERENCES users(id),
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT NOT NULL
+  );
+  INSERT INTO tasks_v4 (id, household_id, list_id, category_id, title, notes, due_at, priority, difficulty, tags,
+                        assignee_id, position, completed_at, completed_by, created_by, created_at, updated_at)
+    SELECT id, household_id, list_id, NULL, title, notes, due_at, priority,
+           CASE effort WHEN 'S' THEN 'easy' WHEN 'M' THEN 'medium' WHEN 'L' THEN 'hard' ELSE 'epic' END,
+           tags, assignee_id, position, completed_at, completed_by, created_by, created_at, updated_at
+    FROM tasks;
+  DROP TABLE tasks;
+  ALTER TABLE tasks_v4 RENAME TO tasks;
+  CREATE INDEX tasks_by_list ON tasks(list_id, completed_at, position);
+  CREATE INDEX tasks_by_due ON tasks(household_id, due_at);
+  CREATE INDEX tasks_by_category ON tasks(category_id);
+
+  -- Skill XP: the category at completion time is kept with the XP (no FK, so history outlives the category).
+  ALTER TABLE xp_ledger ADD COLUMN category_id TEXT;
+  CREATE INDEX xp_ledger_by_category ON xp_ledger(household_id, user_id, category_id) WHERE category_id IS NOT NULL;
+  `,
 ];
 
 export function openDb(path: string): DatabaseSync {

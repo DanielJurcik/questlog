@@ -2,6 +2,7 @@ import { useProfile } from '../api/queries.ts';
 import type { Quest } from '../api/types.ts';
 import { Patch } from '../components/Patch.tsx';
 import { Flame } from '../components/icons.tsx';
+import { SkillsSection } from '../components/SkillsSection.tsx';
 
 function QuestRow({ quest }: { quest: Quest }) {
   const done = quest.completedAt !== null;
@@ -60,6 +61,8 @@ export function QuestsScreen() {
           </p>
         </div>
       </section>
+
+      <SkillsSection skills={profile.skills} />
 
       <section className="mt-8">
         <h2 className="font-display text-[22px] font-bold">Today</h2>

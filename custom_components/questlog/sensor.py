@@ -121,6 +121,11 @@ class MemberSensor(QuestLogMemberEntity, SensorEntity):
             "completed_today": member["completedToday"],
             "due_today": member["dueToday"],
             "overdue": member["overdue"],
+            # Skills with XP, best first: [{name, level, title, xp}]
+            "skills": sorted(
+                ({"name": s["name"], "level": s["level"], "title": s["title"], "xp": s["xp"]} for s in member.get("skills", [])),
+                key=lambda s: -s["xp"],
+            ),
         }
 
 

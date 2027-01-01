@@ -55,7 +55,8 @@
       data:
         title: "Unload the washing machine"
         list: Chores
-        size: M
+        difficulty: medium
+        category: Cleaning
         tags: [chores]
 
 # 4. Scan the NFC tag stuck on the bin → "Take out the trash" is done, and Milo gets the XP.

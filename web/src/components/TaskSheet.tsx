@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { Effort, List, Member, Priority, Task } from '../api/types.ts';
+import type { Category, List, Member, Priority, Task } from '../api/types.ts';
+import { DifficultyPicker } from './DifficultyPicker.tsx';
 import { useTaskActions } from '../api/queries.ts';
 import { fromLocalInput, toLocalInput } from '../lib/dates.ts';
 import { Close } from './icons.tsx';
@@ -34,14 +35,27 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
 
 const inputClass = 'w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px] outline-none focus:border-moss';
 
-export function TaskSheet({ task, lists, members, onClose }: { task: Task; lists: List[]; members: Member[]; onClose: () => void }) {
+export function TaskSheet({
+  task,
+  lists,
+  members,
+  categories,
+  onClose,
+}: {
+  task: Task;
+  lists: List[];
+  members: Member[];
+  categories: Category[];
+  onClose: () => void;
+}) {
   const actions = useTaskActions();
   const [draft, setDraft] = useState({
     title: task.title,
     notes: task.notes,
     due: toLocalInput(task.dueAt),
     priority: task.priority,
-    effort: task.effort,
+    difficulty: task.difficulty,
+    categoryId: task.categoryId ?? '',
     tags: task.tags.join(', '),
     listId: task.listId,
     assigneeId: task.assigneeId ?? '',
@@ -67,7 +81,8 @@ export function TaskSheet({ task, lists, members, onClose }: { task: Task; lists
         notes: draft.notes,
         dueAt: fromLocalInput(draft.due),
         priority: draft.priority,
-        effort: draft.effort,
+        difficulty: draft.difficulty,
+        categoryId: draft.categoryId || null,
         tags: draft.tags.split(',').map((t) => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean),
         listId: draft.listId,
         assigneeId: draft.assigneeId || null,
@@ -117,12 +132,22 @@ export function TaskSheet({ task, lists, members, onClose }: { task: Task; lists
             options={[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']]}
             onChange={(v) => set('priority', v)}
           />
-          <Segmented<Effort>
-            label="Size (bigger earns more XP)"
-            value={draft.effort}
-            options={[['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']]}
-            onChange={(v) => set('effort', v)}
-          />
+          <fieldset>
+            <legend className="mb-1.5 text-[14px] font-bold text-ink-soft">Difficulty (harder earns more XP)</legend>
+            <DifficultyPicker value={draft.difficulty} onChange={(v) => set('difficulty', v)} showXp />
+          </fieldset>
+          {categories.length > 0 && (
+            <Field label="Category (its skill gets this task's XP too)">
+              <select value={draft.categoryId} onChange={(e) => set('categoryId', e.target.value)} className={inputClass}>
+                <option value="">No category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="List">
               <select value={draft.listId} onChange={(e) => set('listId', e.target.value)} className={inputClass}>

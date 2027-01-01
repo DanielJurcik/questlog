@@ -11,9 +11,12 @@ import {
   emptyStreak,
   levelFor,
   levelProgress,
+  skillLevelFor,
+  skillProgress,
+  skillTitle,
   taskXp,
   type AchievementMetric,
-  type Effort,
+  type Difficulty,
   type Priority,
   type StreakState,
   type TaskFilter,
@@ -38,7 +41,8 @@ export interface CompletedTask {
   id: string;
   title: string;
   priority: Priority;
-  effort: Effort;
+  difficulty: Difficulty;
+  category_id: string | null;
   due_at: string | null;
   tags: string; // JSON array
 }
@@ -80,14 +84,14 @@ export function balances(db: DatabaseSync, who: Who): { xp: number; coins: numbe
 export function addLedger(
   db: DatabaseSync,
   who: Who,
-  e: { reason: string; refId?: string | null; xp?: number; coins?: number; note?: string | null; at?: string },
+  e: { reason: string; refId?: string | null; xp?: number; coins?: number; note?: string | null; at?: string; categoryId?: string | null },
 ): boolean {
   const result = db
     .prepare(
-      `INSERT OR IGNORE INTO xp_ledger (id, household_id, user_id, reason, ref_id, xp, coins, note, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO xp_ledger (id, household_id, user_id, reason, ref_id, xp, coins, note, created_at, category_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(newId(), who.householdId, who.userId, e.reason, e.refId ?? null, e.xp ?? 0, e.coins ?? 0, e.note ?? null, e.at ?? now());
+    .run(newId(), who.householdId, who.userId, e.reason, e.refId ?? null, e.xp ?? 0, e.coins ?? 0, e.note ?? null, e.at ?? now(), e.categoryId ?? null);
   return Number(result.changes) > 0;
 }
 
@@ -113,6 +117,51 @@ function xpEvents(before: { xp: number; coins: number }, after: { xp: number; co
   const [from, to] = [levelFor(before.xp), levelFor(after.xp)];
   if (to > from) events.push({ type: 'level_up', userId, payload: { from, to } });
   return events;
+}
+
+// ---------- Skills ----------
+
+interface CategoryRow {
+  id: string;
+  name: string;
+  color: string | null;
+  icon: string | null;
+  position: number;
+}
+
+const findCategory = (db: DatabaseSync, householdId: string, id: string) =>
+  db.prepare('SELECT id, name, color, icon, position FROM categories WHERE id = ? AND household_id = ?').get(id, householdId) as
+    | CategoryRow
+    | undefined;
+
+function skillXp(db: DatabaseSync, who: Who, categoryId: string): number {
+  return (
+    db
+      .prepare("SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id = ?")
+      .get(who.householdId, who.userId, categoryId) as { xp: number }
+  ).xp;
+}
+
+/** Every household category with this member's skill in it (level 1, 0 XP when untouched). */
+export function skills(db: DatabaseSync, who: Who) {
+  const categories = db
+    .prepare('SELECT id, name, color, icon, position FROM categories WHERE household_id = ? ORDER BY position, name')
+    .all(who.householdId) as unknown as CategoryRow[];
+  const totals = new Map(
+    (
+      db
+        .prepare(
+          `SELECT category_id, SUM(xp) AS xp FROM xp_ledger
+           WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id IS NOT NULL
+           GROUP BY category_id`,
+        )
+        .all(who.householdId, who.userId) as { category_id: string; xp: number }[]
+    ).map((r) => [r.category_id, r.xp]),
+  );
+  return categories.map((c) => {
+    const xp = totals.get(c.id) ?? 0;
+    return { categoryId: c.id, name: c.name, color: c.color, icon: c.icon, xp, ...skillProgress(xp) };
+  });
 }
 
 // ---------- Streaks ----------
@@ -180,12 +229,12 @@ function activeQuests(db: DatabaseSync, who: Who, today: string): QuestRow[] {
 
 export function questMatches(
   f: TaskFilter,
-  task: { priority: Priority; effort: Effort; due_at: string | null; tags: string[] },
+  task: { priority: Priority; difficulty: Difficulty; due_at: string | null; tags: string[] },
   completedAt: string,
   timeZone: string,
 ): boolean {
   if (f.priority && task.priority !== f.priority) return false;
-  if (f.efforts && !f.efforts.includes(task.effort)) return false;
+  if (f.difficulties && !f.difficulties.includes(task.difficulty)) return false;
   if (f.tag && !task.tags.includes(f.tag)) return false;
   if (f.onTime && !(task.due_at && Date.parse(completedAt) <= Date.parse(task.due_at))) return false;
   if (f.beforeHour !== undefined && localHour(completedAt, timeZone) >= f.beforeHour) return false;
@@ -226,6 +275,17 @@ function metricValue(db: DatabaseSync, who: Who, timeZone: string, m: Achievemen
     }
     case 'longest_streak':
       return streak.longest;
+    case 'max_skill_level': {
+      const best = db
+        .prepare(
+          `SELECT COALESCE(MAX(total), 0) AS n FROM (
+             SELECT SUM(xp) AS total FROM xp_ledger
+             WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id IS NOT NULL
+             GROUP BY category_id)`,
+        )
+        .get(h, u) as { n: number };
+      return skillLevelFor(best.n);
+    }
     case 'inbox_zero': {
       // Needs some history, otherwise a brand-new user's very first task would unlock it.
       const completed = count(db, "SELECT COUNT(*) AS n FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason = 'task_completed'", h, u);
@@ -269,11 +329,29 @@ export function onTaskCompleted(db: DatabaseSync, who: Who, task: CompletedTask,
   const timeZone = userTimezone(db, who.userId);
   const before = balances(db, who);
   const { xp, coins, onTime } = taskXp(task, completedAt);
-  if (!addLedger(db, who, { reason: 'task_completed', refId: task.id, xp, coins, at: completedAt })) return [];
+  const category = task.category_id ? findCategory(db, who.householdId, task.category_id) : undefined;
+  const skillXpBefore = category ? skillXp(db, who, category.id) : 0;
+  if (!addLedger(db, who, { reason: 'task_completed', refId: task.id, xp, coins, at: completedAt, categoryId: category?.id })) return [];
 
   const events: GameEvent[] = [
-    { type: 'task_completed', userId: who.userId, payload: { taskId: task.id, title: task.title, onTime } },
+    {
+      type: 'task_completed',
+      userId: who.userId,
+      payload: { taskId: task.id, title: task.title, onTime, categoryId: category?.id ?? null, category: category?.name ?? null },
+    },
   ];
+
+  // The task's XP also counts toward its category's skill.
+  if (category) {
+    const [from, to] = [skillLevelFor(skillXpBefore), skillLevelFor(skillXpBefore + xp)];
+    if (to > from) {
+      events.push({
+        type: 'skill_level_up',
+        userId: who.userId,
+        payload: { categoryId: category.id, category: category.name, from, to, title: skillTitle(to), previousTitle: skillTitle(from) },
+      });
+    }
+  }
   const today = localDay(completedAt, timeZone);
 
   const previous = loadStreak(db, who);
@@ -343,6 +421,7 @@ export function profile(db: DatabaseSync, who: Who) {
     ...levelProgress(xp),
     streak: { current: effectiveStreak(streak, today), longest: streak.longest, freezes: streak.freezes, lastActiveDay: streak.lastDay },
     quests: activeQuests(db, who, today).map(toQuest),
+    skills: skills(db, who),
     achievements: ACHIEVEMENTS.map((d) => {
       const unlockedAt = unlocked.get(d.id) ?? null;
       // inbox_zero is a moment, not a running total: only show progress once earned.
@@ -409,6 +488,9 @@ export function householdSummary(db: DatabaseSync, householdId: string, viewerTi
       weekXp: recent.filter((r) => inThisWeek(r.created_at)).reduce((sum, r) => sum + r.xp, 0),
       helpedOthers: helped.filter((r) => inThisWeek(r.created_at)).length,
       optedIn: m.leaderboard_opt_in === 1,
+      skills: skills(db, who)
+        .filter((sk) => sk.xp > 0)
+        .map((sk) => ({ categoryId: sk.categoryId, name: sk.name, level: sk.level, title: sk.title, xp: sk.xp })),
       rank: null as number | null,
     };
   });

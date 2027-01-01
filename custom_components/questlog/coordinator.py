@@ -41,6 +41,7 @@ class QuestLogSnapshot:
     tasks: list[dict[str, Any]]
     household: dict[str, Any]
     rewards: list[dict[str, Any]]
+    categories: list[dict[str, Any]] = field(default_factory=list)
     members_by_id: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -81,18 +82,19 @@ class QuestLogCoordinator(DataUpdateCoordinator[QuestLogSnapshot]):
 
     async def _async_update_data(self) -> QuestLogSnapshot:
         try:
-            me, lists, tasks, household, rewards = await asyncio.gather(
+            me, lists, tasks, household, rewards, categories = await asyncio.gather(
                 self.client.get_me(),
                 self.client.get_lists(),
                 self.client.get_tasks(dt_util.utcnow() - COMPLETED_WINDOW),
                 self.client.get_household(),
                 self.client.get_rewards(),
+                self.client.get_categories(),
             )
         except QuestLogAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except QuestLogError as err:
             raise UpdateFailed(str(err)) from err
-        return QuestLogSnapshot(me=me, lists=lists, tasks=tasks, household=household, rewards=rewards)
+        return QuestLogSnapshot(me=me, lists=lists, tasks=tasks, household=household, rewards=rewards, categories=categories)
 
     # --- Live stream ---
 

@@ -44,9 +44,17 @@ interface Member {
   weekXp: number;
   rank: number | null;
   doneToday: number;
+  topSkill: string | null;
 }
 
 const FLAME = svg`<path d="M12 2.5c.6 3.2 4.8 5.6 4.8 10.4A4.8 4.8 0 0 1 12 17.7a4.8 4.8 0 0 1-4.8-4.8c0-2.3 1.2-3.6 2.2-4.7.3 1.6 1 2.4 1.9 2.8C11 8.6 11 5 12 2.5Z" fill="currentColor"/>`;
+
+/** "Cooking level 3" for the member's strongest skill, from the level sensor's `skills` attribute. */
+function topSkill(skills: unknown): string | null {
+  if (!Array.isArray(skills) || skills.length === 0) return null;
+  const best = skills[0] as { name?: string; level?: number };
+  return best.name ? `${best.name} level ${best.level ?? 1}` : null;
+}
 
 function patch(level: number, progress: number, size: number) {
   const r = 44;
@@ -146,6 +154,7 @@ class QuestLogCard extends LitElement {
           weekXp: Number(a.week_xp) || 0,
           rank: a.rank === null || a.rank === undefined ? null : Number(a.rank),
           doneToday: Number(a.completed_today) || 0,
+          topSkill: topSkill(s.attributes.skills),
         };
       })
       .sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99) || y.weekXp - x.weekXp);
@@ -202,7 +211,11 @@ class QuestLogCard extends LitElement {
                 <button class="member" @click=${() => this._moreInfo(m.entityId)}>
                   <span class="rank">${m.rank ?? ''}</span>
                   ${patch(m.level, m.progress, 40)}
-                  <span class="name">${m.name}${m.doneToday > 0 ? html`<span class="done">${m.doneToday} done today</span>` : nothing}</span>
+                  <span class="name"
+                    >${m.name}${m.topSkill ? html`<span class="done">${m.topSkill}</span>` : nothing}${m.doneToday > 0
+                      ? html`<span class="done">${m.doneToday} done today</span>`
+                      : nothing}</span
+                  >
                   ${m.streak > 0 ? html`<span class="streak"><svg viewBox="0 0 24 24" width="16" height="16">${FLAME}</svg>${m.streak}</span>` : nothing}
                   <span class="xp">${m.weekXp} XP</span>
                 </button>

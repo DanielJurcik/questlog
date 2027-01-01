@@ -37,6 +37,9 @@ const { userId: miloId } = await call('POST', '/household/members', dana, { emai
 const inbox = (await call('GET', '/lists', dana))[0];
 const chores = await call('POST', '/lists', dana, { name: 'Chores' });
 const groceries = await call('POST', '/lists', dana, { name: 'Groceries' });
+const cleaning = await call('POST', '/categories', dana, { name: 'Cleaning', color: '#3e6b4f' });
+const cooking = await call('POST', '/categories', dana, { name: 'Cooking', color: '#b8325a' });
+const admin = await call('POST', '/categories', dana, { name: 'Life admin', color: '#f2b233' });
 
 const at = (days: number, hour = 23, minute = 59) => {
   const d = new Date();
@@ -46,26 +49,26 @@ const at = (days: number, hour = 23, minute = 59) => {
 };
 
 const tasks = [
-  { listId: inbox.id, title: 'Book dentist appointment', dueAt: at(0), priority: 'high' },
+  { listId: inbox.id, categoryId: admin.id, title: 'Book dentist appointment', dueAt: at(0), priority: 'high' },
   { listId: inbox.id, title: 'Reply to school email', dueAt: at(0, 18, 0) },
-  { listId: inbox.id, title: 'Renew car insurance', dueAt: at(-1), priority: 'high', effort: 'M' },
-  { listId: inbox.id, title: 'Plan weekend trip', dueAt: at(4), effort: 'L', tags: ['family'] },
+  { listId: inbox.id, categoryId: admin.id, title: 'Renew car insurance', dueAt: at(-1), priority: 'high', difficulty: 'medium' },
+  { listId: inbox.id, title: 'Plan weekend trip', dueAt: at(4), difficulty: 'hard', tags: ['family'] },
   { listId: chores.id, title: 'Take out the recycling', dueAt: at(0, 20, 0), tags: ['chores'], assigneeId: miloId },
-  { listId: chores.id, title: 'Vacuum the living room', dueAt: at(1), tags: ['chores'], effort: 'M', assigneeId: miloId },
-  { listId: chores.id, title: 'Clean the bathroom', dueAt: at(2), tags: ['chores'], effort: 'L' },
+  { listId: chores.id, categoryId: cleaning.id, title: 'Vacuum the living room', dueAt: at(1), tags: ['chores'], difficulty: 'medium', assigneeId: miloId },
+  { listId: chores.id, categoryId: cleaning.id, title: 'Clean the bathroom', dueAt: at(2), tags: ['chores'], difficulty: 'hard' },
   { listId: chores.id, title: 'Water the plants', tags: ['chores'] },
-  { listId: groceries.id, title: 'Oat milk' },
+  { listId: groceries.id, categoryId: cooking.id, title: 'Oat milk' },
   { listId: groceries.id, title: 'Apples' },
 ];
 for (const t of tasks) await call('POST', '/tasks', dana, t);
 
 // Some history so XP, quests and the leaderboard have something to show.
 for (const title of ['Pay electricity bill', 'Sort laundry']) {
-  const t = await call('POST', '/tasks', dana, { title, effort: 'M', priority: 'high' });
+  const t = await call('POST', '/tasks', dana, { title, categoryId: title === 'Sort laundry' ? cleaning.id : admin.id, difficulty: 'medium', priority: 'high' });
   await call('POST', `/tasks/${t.id}/complete`, dana);
 }
 for (const title of ['Feed the cat', 'Tidy bedroom', 'Set the table']) {
-  const t = await call('POST', '/tasks', dana, { title, listId: chores.id, tags: ['chores'], effort: 'M', assigneeId: miloId });
+  const t = await call('POST', '/tasks', dana, { title, categoryId: cleaning.id, listId: chores.id, tags: ['chores'], difficulty: 'medium', assigneeId: miloId });
   await call('POST', `/tasks/${t.id}/complete`, milo, undefined, hh);
 }
 

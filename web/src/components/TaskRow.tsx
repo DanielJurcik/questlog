@@ -1,5 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import type { Member, Task } from '../api/types.ts';
+import type { Category, Member, Task } from '../api/types.ts';
+import { CategoryDot } from './CategoryDot.tsx';
+import { difficultyLabel } from './DifficultyPicker.tsx';
 import { formatDue } from '../lib/dates.ts';
 import { haptics } from '../platform/index.ts';
 import { Check } from './icons.tsx';
@@ -10,12 +12,14 @@ export function TaskRow({
   task,
   done,
   members,
+  categories,
   onToggle,
   onOpen,
 }: {
   task: Task;
   done: boolean;
   members: Member[];
+  categories: Category[];
   onToggle: (task: Task) => void;
   onOpen: (task: Task) => void;
 }) {
@@ -23,6 +27,7 @@ export function TaskRow({
   const [dx, setDx] = useState(0);
   const overdue = !done && task.dueAt !== null && Date.parse(task.dueAt) < Date.now();
   const assignee = task.assigneeId ? members.find((m) => m.userId === task.assigneeId) : undefined;
+  const category = task.categoryId ? categories.find((c) => c.id === task.categoryId) : undefined;
 
   // Touch swipe: right completes, left opens details. Mouse users get the checkbox and click.
   const onPointerDown = (e: PointerEvent) => {
@@ -77,7 +82,13 @@ export function TaskRow({
               <span key={t}>#{t}</span>
             ))}
             {assignee && <span>{assignee.name}</span>}
-            {task.effort !== 'S' && <span title="Size">{task.effort}</span>}
+            {category && (
+              <span className="flex items-center gap-1.5">
+                <CategoryDot color={category.color} size={8} />
+                {category.name}
+              </span>
+            )}
+            {task.difficulty !== 'easy' && <span title="Difficulty">{difficultyLabel(task.difficulty)}</span>}
           </span>
         </button>
       </div>

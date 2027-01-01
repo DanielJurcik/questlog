@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { List, Member, Task } from '../api/types.ts';
-import { useDoneTasks, useListActions, useOpenTasks, useTaskActions } from '../api/queries.ts';
+import { useCategories, useDoneTasks, useListActions, useOpenTasks, useTaskActions } from '../api/queries.ts';
 import { bucketOf, byDue, todayEnd, type Bucket } from '../lib/dates.ts';
 import { hrefFor, navigate, type Route } from '../lib/route.ts';
 import { useCelebrations } from '../components/Celebrations.tsx';
@@ -116,6 +116,7 @@ export function useTaskCounts() {
 export function TasksScreen({ route, lists, members }: { route: TasksRoute; lists: List[]; members: Member[] }) {
   const open = useOpenTasks();
   const done = useDoneTasks(route.view === 'done');
+  const categories = useCategories().data ?? [];
   const actions = useTaskActions();
   const listActions = useListActions();
   const { celebrate } = useCelebrations();
@@ -233,6 +234,7 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
           <QuickAdd
             ref={addRef}
             members={members}
+            categories={categories}
             defaults={defaults}
             placeholder={list ? `Add to ${list.name}` : route.view === 'today' ? 'Add a task for today' : 'Add a task'}
             onAdd={(input) => actions.create.mutateAsync(input)}
@@ -256,6 +258,7 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
               task={t}
               done={!!lingering[t.id] || !!t.completedAt}
               members={members}
+              categories={categories}
               onToggle={toggle}
               onOpen={setSelected}
             />
@@ -289,7 +292,7 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
         </div>
       )}
 
-      {selected && <TaskSheet task={selected} lists={lists} members={members} onClose={() => setSelected(null)} />}
+      {selected && <TaskSheet task={selected} lists={lists} members={members} categories={categories} onClose={() => setSelected(null)} />}
     </div>
   );
 }

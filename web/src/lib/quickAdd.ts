@@ -1,16 +1,24 @@
-// Parses quick-add text like: "Take out trash tomorrow 8pm #chores !high ~M @Kid"
-import type { Effort, Priority } from '../api/types.ts';
+// Parses quick-add text like: "Take out trash tomorrow 8pm #chores !high ~hard @Kid +Cleaning"
+import type { Difficulty, Priority } from '../api/types.ts';
 
 export interface ParsedTask {
   title: string;
   tags: string[];
   priority?: Priority;
-  effort?: Effort;
+  difficulty?: Difficulty;
   assigneeName?: string;
+  categoryName?: string;
   dueAt?: Date;
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+// ~easy ~medium ~hard ~epic, short forms, and the old size codes (~S ~M ~L ~XL).
+const DIFFICULTIES: Record<string, Difficulty> = {
+  easy: 'easy', e: 'easy', s: 'easy',
+  medium: 'medium', med: 'medium', m: 'medium',
+  hard: 'hard', h: 'hard', l: 'hard',
+  epic: 'epic', x: 'epic', xl: 'epic',
+};
 const PRIORITIES: Record<string, Priority> = { high: 'high', h: 'high', '!': 'high', medium: 'medium', med: 'medium', m: 'medium', low: 'low', l: 'low' };
 
 const endOfDay = (d: Date) => {
@@ -36,8 +44,9 @@ export function parseQuickAdd(input: string, now: Date = new Date()): ParsedTask
   for (let m = take(/\s#([\p{L}\p{N}_-]+)/u); m; m = take(/\s#([\p{L}\p{N}_-]+)/u)) tags.push(m[1].toLowerCase());
 
   const pr = take(/\s!(high|h|medium|med|m|low|l|!)(?=\s)/i);
-  const effort = take(/\s~(xl|s|m|l)(?=\s)/i);
+  const difficulty = take(/\s~(easy|epic|e|medium|med|m|hard|h|x|xl|s|l)(?=\s)/i);
   const who = take(/\s@([\p{L}\p{N}_-]+)/u);
+  const category = take(/\s\+([\p{L}\p{N}_-]+)/u);
 
   // Time: "8pm", "8:30 am", "at 20:00"
   let hours: number | undefined;
@@ -87,8 +96,9 @@ export function parseQuickAdd(input: string, now: Date = new Date()): ParsedTask
     title: text.replace(/\s+/g, ' ').trim(),
     tags,
     priority: pr ? PRIORITIES[pr[1].toLowerCase()] : undefined,
-    effort: effort ? (effort[1].toUpperCase() as Effort) : undefined,
+    difficulty: difficulty ? DIFFICULTIES[difficulty[1].toLowerCase()] : undefined,
     assigneeName: who?.[1],
+    categoryName: category?.[1],
     dueAt,
   };
 }

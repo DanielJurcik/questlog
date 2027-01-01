@@ -10,7 +10,7 @@ test('task lifecycle: create, list, update, complete, delete', async () => {
     method: 'POST',
     url: '/api/tasks',
     headers,
-    payload: { title: 'Take out trash', priority: 'high', effort: 'M', tags: ['chores'], dueAt: '2027-01-05T20:00:00.000Z' },
+    payload: { title: 'Take out trash', priority: 'high', difficulty: 'medium', tags: ['chores'], dueAt: '2027-01-05T20:00:00.000Z' },
   });
   assert.equal(created.statusCode, 201);
   const task = created.json();

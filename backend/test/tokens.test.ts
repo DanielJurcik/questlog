@@ -34,7 +34,7 @@ test('admin token can complete tasks and redeem rewards on behalf of a member', 
   const { token } = (await app.inject({ method: 'POST', url: '/api/tokens', headers: parent.headers, payload: { name: 'HA' } })).json();
   const ha = { authorization: `Bearer ${token}` };
 
-  const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: ha, payload: { title: 'Trash', effort: 'L' } })).json();
+  const task = (await app.inject({ method: 'POST', url: '/api/tasks', headers: ha, payload: { title: 'Trash', difficulty: 'hard' } })).json();
   const done = await app.inject({ method: 'POST', url: `/api/tasks/${task.id}/complete`, headers: ha, payload: { userId: kidId } });
   assert.equal(done.statusCode, 200);
   assert.equal(done.json().completedBy, kidId);

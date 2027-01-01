@@ -7,16 +7,17 @@ const now = new Date(2026, 11, 30, 10, 0);
 const local = (d?: Date) => d && `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 test('plain title', () => {
-  assert.deepEqual(parseQuickAdd('Buy milk', now), { title: 'Buy milk', tags: [], priority: undefined, effort: undefined, assigneeName: undefined, dueAt: undefined });
+  assert.deepEqual(parseQuickAdd('Buy milk', now), { title: 'Buy milk', tags: [], priority: undefined, difficulty: undefined, assigneeName: undefined, categoryName: undefined, dueAt: undefined });
 });
 
 test('everything at once', () => {
-  const p = parseQuickAdd('Take out trash tomorrow 8pm #chores !high ~M @Kid', now);
+  const p = parseQuickAdd('Take out trash tomorrow 8pm #chores !high ~M @Kid +Cleaning', now);
   assert.equal(p.title, 'Take out trash');
   assert.deepEqual(p.tags, ['chores']);
   assert.equal(p.priority, 'high');
-  assert.equal(p.effort, 'M');
+  assert.equal(p.difficulty, 'medium', 'old size code still works');
   assert.equal(p.assigneeName, 'Kid');
+  assert.equal(p.categoryName, 'Cleaning');
   assert.equal(local(p.dueAt), '2026-12-31 20:00');
 });
 
@@ -40,9 +41,18 @@ test('does not eat words that merely contain keywords', () => {
   assert.equal(parseQuickAdd('Plan saturdays', now).title, 'Plan saturdays');
 });
 
-test('low priority and XL size', () => {
+test('low priority and epic difficulty (old ~xl code)', () => {
   const p = parseQuickAdd('Sort garage !low ~xl #home #weekend', now);
   assert.equal(p.priority, 'low');
-  assert.equal(p.effort, 'XL');
+  assert.equal(p.difficulty, 'epic');
   assert.deepEqual(p.tags, ['home', 'weekend']);
+});
+
+test('difficulty words and short forms', () => {
+  assert.equal(parseQuickAdd('Run 10k ~hard', now).difficulty, 'hard');
+  assert.equal(parseQuickAdd('Marathon ~epic', now).difficulty, 'epic');
+  assert.equal(parseQuickAdd('Dishes ~e', now).difficulty, 'easy');
+  assert.equal(parseQuickAdd('Cook dinner ~med +Cooking', now).difficulty, 'medium');
+  assert.equal(parseQuickAdd('Cook dinner ~med +Cooking', now).title, 'Cook dinner');
+  assert.equal(parseQuickAdd('Learn C++ basics', now).categoryName, undefined, 'a plus inside a word is not a category');
 });

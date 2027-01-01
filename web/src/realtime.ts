@@ -16,26 +16,36 @@ export function useLiveUpdates(onGameEvent: (e: GameEvent) => void) {
     const controller = new AbortController();
     let stopped = false;
 
+    // One completion produces a burst of events (task_completed, xp_gained, level_up, ...).
+    // Collect what needs refetching and refresh each query once per burst.
+    const stale = new Set<readonly string[]>();
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    const refetch = (...queryKeys: (readonly string[])[]) => {
+      queryKeys.forEach((k) => stale.add(k));
+      clearTimeout(flushTimer);
+      flushTimer = setTimeout(() => {
+        stale.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
+        stale.clear();
+      }, 150);
+    };
+
     const handle = (e: GameEvent) => {
       switch (e.type) {
         case 'tasks_changed':
-          qc.invalidateQueries({ queryKey: keys.tasks });
+          refetch(keys.tasks);
           return;
         case 'lists_changed':
-          qc.invalidateQueries({ queryKey: keys.lists });
+          refetch(keys.lists);
           return;
         case 'rewards_changed':
-          qc.invalidateQueries({ queryKey: keys.rewards });
-          qc.invalidateQueries({ queryKey: keys.redemptions });
+          refetch(keys.rewards, keys.redemptions);
           return;
         case 'members_changed':
-          qc.invalidateQueries({ queryKey: keys.members });
-          qc.invalidateQueries({ queryKey: keys.household });
+          refetch(keys.members, keys.household);
           return;
         default:
-          qc.invalidateQueries({ queryKey: keys.profile });
-          qc.invalidateQueries({ queryKey: keys.household });
-          if (e.type.startsWith('reward_')) qc.invalidateQueries({ queryKey: keys.redemptions });
+          refetch(keys.profile, keys.household);
+          if (e.type.startsWith('reward_')) refetch(keys.redemptions);
           handler.current(e);
       }
     };
@@ -80,6 +90,7 @@ export function useLiveUpdates(onGameEvent: (e: GameEvent) => void) {
 
     return () => {
       stopped = true;
+      clearTimeout(flushTimer);
       controller.abort();
     };
   }, [qc]);

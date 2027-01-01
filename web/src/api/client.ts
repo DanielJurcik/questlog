@@ -40,6 +40,15 @@ export function setServerUrl(url: string) {
   else storage.remove(SERVER_KEY);
 }
 
+/**
+ * API root. Relative ("./api") when served by the QuestLog server itself, so it also works under
+ * a path prefix such as Home Assistant's sidebar (ingress): /api/hassio_ingress/<token>/api/...
+ */
+const apiBase = () => {
+  const server = getServerUrl();
+  return server ? `${server}/api` : './api';
+};
+
 export const getHouseholdId = () => storage.get(HOUSEHOLD_KEY);
 export function setHouseholdId(id: string | null) {
   if (id) storage.set(HOUSEHOLD_KEY, id);
@@ -52,7 +61,7 @@ function request(path: string, method: string, body?: unknown, signal?: AbortSig
   const household = getHouseholdId();
   if (household) headers['x-household-id'] = household;
   if (body !== undefined) headers['content-type'] = 'application/json';
-  return fetch(`${getServerUrl()}/api${path}`, {
+  return fetch(`${apiBase()}${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -66,7 +75,7 @@ function refresh(): Promise<boolean> {
   if (!current) return Promise.resolve(false);
   refreshing ??= (async () => {
     try {
-      const res = await fetch(`${getServerUrl()}/api/auth/refresh`, {
+      const res = await fetch(`${apiBase()}/auth/refresh`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
@@ -111,7 +120,7 @@ export async function signIn(
   mode: 'login' | 'register',
   body: { email: string; password: string; name?: string; timezone?: string },
 ) {
-  const res = await fetch(`${getServerUrl()}/api/auth/${mode}`, {
+  const res = await fetch(`${apiBase()}/auth/${mode}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -126,7 +135,7 @@ export function signOut() {
   setSession(null);
   setHouseholdId(null);
   if (current) {
-    fetch(`${getServerUrl()}/api/auth/logout`, {
+    fetch(`${apiBase()}/auth/logout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ refreshToken: current.refreshToken }),

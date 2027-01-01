@@ -12,7 +12,8 @@
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build -w backend && npm run build -w web && npm run build -w home-assistant/card",
-    "start": "npm start -w backend"
+    "start": "npm start -w backend",
+    "build:ha-app": "node scripts/build-ha-app.ts"
   },
   "engines": {
     "node": ">=24"

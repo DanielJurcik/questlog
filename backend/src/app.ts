@@ -38,11 +38,16 @@ declare module '@fastify/jwt' {
 }
 
 export async function buildApp(
-  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null; apiDocs?: boolean },
+  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null; apiDocs?: boolean; logLevel?: string },
 ) {
   const apiDocs = config.apiDocs ?? true;
   // forceCloseConnections: live streams would otherwise keep the server from shutting down.
-  const app = Fastify({ logger: config.logger, forceCloseConnections: true });
+  const logLevel = config.logLevel ?? 'info';
+  const app = Fastify({
+    // Request lines are logged at "info", so a "warn" level also keeps them out of the log.
+    logger: config.logger ? { level: logLevel } : false,
+    forceCloseConnections: true,
+  });
   const db = openDb(config.dbPath);
 
   app.decorate('db', db);

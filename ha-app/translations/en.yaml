@@ -1,0 +1,9 @@
+configuration:
+  log_level:
+    name: Log level
+    description: How much QuestLog writes to this app's log. "info" and "debug" also log every request.
+  api_docs:
+    name: API documentation
+    description: Serve the API description at /api/openapi.json. Uses a little more memory; leave off unless you're developing against the API.
+network:
+  8080/tcp: Web app and API for phones, browsers and the QuestLog integration

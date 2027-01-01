@@ -1,0 +1,29 @@
+name: QuestLog
+version: "0.1.0"
+slug: questlog
+description: Gamified household to-do lists with XP, streaks and rewards.
+url: https://github.com/DanielJurcik/questlog
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+# Opens QuestLog in the Home Assistant sidebar.
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:shield-star
+panel_title: QuestLog
+# Also reachable directly: phones (Add to Home Screen), other browsers, the QuestLog integration.
+ports:
+  8080/tcp: 8080
+ports_description:
+  8080/tcp: Web app and API for phones, browsers and the QuestLog integration
+watchdog: http://[HOST]:[PORT:8080]/api/health
+# SQLite: stop the app while a backup is taken so the database file is consistent.
+backup: cold
+options:
+  log_level: warning
+  api_docs: false
+schema:
+  log_level: list(debug|info|warning|error)
+  api_docs: bool

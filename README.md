@@ -12,7 +12,8 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 | 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | ✅ done |
 | 3 | Web app (mobile-first PWA) | ✅ core done (offline edits + web push still to do) |
 | 4 | Home Assistant integration + Lovelace card | ✅ done (not yet run inside a real Home Assistant) |
-| 5 | Polish, Home Assistant add-on | |
+| 5 | Home Assistant App (runs QuestLog on the Home Assistant device) | ✅ done |
+| 5b | Polish: recurring tasks, invites, onboarding | |
 | 6 | iOS app via Capacitor (optional) | |
 
 ## Layout
@@ -34,6 +35,8 @@ web/              React + Vite + Tailwind PWA (iPhone-first, Capacitor-ready)
   src/platform/   storage / haptics seam (swap for Capacitor plugins later)
   src/realtime.ts live updates over the event stream
 custom_components/questlog/   Home Assistant integration (HACS-ready), bundled dashboard card
+ha-app/           Home Assistant App: runs the QuestLog server on the Home Assistant device
+repository.yaml   lets this repo be added as a Home Assistant app repository (once public)
 home-assistant/   integration docs, card source, examples, tests — see home-assistant/README.md
 docs/PROMPT.md    product spec
 ```
@@ -73,6 +76,21 @@ API docs: `GET /api/openapi.json` (OpenAPI 3, generated from the route schemas).
 - Quick add understands `tomorrow 8pm`, `fri`, `in 3 days`, `#tag`, `!high`, `~XL`, `@name`.
 - Swipe a task right to complete it, left for details (touch screens).
 - Live updates: every open device refreshes when anyone in the household changes something.
+
+## Self-hosting on Home Assistant (recommended)
+
+QuestLog runs as a Home Assistant App on the same device (for example a Raspberry Pi), opens from the
+sidebar, and is included in Home Assistant backups.
+
+```bash
+npm run build:ha-app     # packs the server bundle and web app into ha-app/rootfs/app
+```
+
+Copy the whole `ha-app` folder to `/local_apps/questlog` on Home Assistant (the local apps folder; in the
+Terminal & SSH app it's `/local_apps`), then **Settings → Apps → App store → ⋮ → Check for updates →
+Local apps → QuestLog → Install**. After copying an update with the same version number, use **Rebuild**.
+See [ha-app/DOCS.md](ha-app/DOCS.md) for first start, phone access and connecting the integration
+(server address `http://local-questlog:8080`).
 
 ## Self-hosting (Docker)
 

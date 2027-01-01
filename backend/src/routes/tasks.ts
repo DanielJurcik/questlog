@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { newId, now, transaction } from '../db.ts';
 import { publish } from '../events.ts';
-import { gamificationEnabled, onTaskCompleted, type GameEvent } from '../gamification/engine.ts';
+import { gamificationEnabled, onTaskCompleted, onTaskUncompleted, type GameEvent } from '../gamification/engine.ts';
 
 type Priority = 'low' | 'medium' | 'high';
 type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
@@ -9,6 +9,9 @@ type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
 interface TaskRow {
   id: string;
   list_id: string;
+  parent_id: string | null;
+  subtask_total: number;
+  subtask_done: number;
   category_id: string | null;
   title: string;
   notes: string;
@@ -27,6 +30,7 @@ interface TaskRow {
 
 interface TaskBody {
   listId?: string;
+  parentId?: string | null;
   title: string;
   notes?: string;
   dueAt?: string | null;
@@ -38,12 +42,15 @@ interface TaskBody {
   position?: number;
 }
 
-interface TaskQuery { listId?: string; categoryId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string; completedAfter?: string }
+interface TaskQuery { listId?: string; parentId?: string; categoryId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string; completedAfter?: string }
 interface IdParams { id: string }
 
 const toTask = (r: TaskRow) => ({
   id: r.id,
   listId: r.list_id,
+  parentId: r.parent_id,
+  /** Steps of a goal. A task with any subtasks is shown as a goal. */
+  subtasks: { total: r.subtask_total, done: r.subtask_done },
   categoryId: r.category_id,
   title: r.title,
   notes: r.notes,
@@ -62,6 +69,7 @@ const toTask = (r: TaskRow) => ({
 
 const taskBodyProps = {
   listId: { type: 'string' },
+  parentId: { type: ['string', 'null'] },
   categoryId: { type: ['string', 'null'] },
   title: { type: 'string', minLength: 1, maxLength: 500 },
   notes: { type: 'string', maxLength: 20000 },
@@ -72,6 +80,12 @@ const taskBodyProps = {
   assigneeId: { type: ['string', 'null'] },
   position: { type: 'integer' },
 } as const;
+
+// Every task read goes through this, so each task carries its goal progress.
+const SELECT_TASKS = `SELECT t.*,
+  (SELECT COUNT(*) FROM tasks s WHERE s.parent_id = t.id) AS subtask_total,
+  (SELECT COUNT(*) FROM tasks s WHERE s.parent_id = t.id AND s.completed_at IS NOT NULL) AS subtask_done
+  FROM tasks t`;
 
 const idParams = { type: 'object', properties: { id: { type: 'string' } } } as const;
 
@@ -97,7 +111,7 @@ export async function taskRoutes(app: FastifyInstance) {
   });
 
   const findTask = (id: string, householdId: string) =>
-    db.prepare('SELECT * FROM tasks WHERE id = ? AND household_id = ?').get(id, householdId) as TaskRow | undefined;
+    db.prepare(`${SELECT_TASKS} WHERE t.id = ? AND t.household_id = ?`).get(id, householdId) as TaskRow | undefined;
   const listInHousehold = (listId: string, householdId: string) =>
     !!db.prepare('SELECT 1 FROM lists WHERE id = ? AND household_id = ?').get(listId, householdId);
   const categoryInHousehold = (categoryId: string, householdId: string) =>
@@ -114,6 +128,7 @@ export async function taskRoutes(app: FastifyInstance) {
           type: 'object',
           properties: {
             listId: { type: 'string' },
+            parentId: { type: 'string' },
             categoryId: { type: 'string' },
             status: { type: 'string', enum: ['open', 'completed', 'all'], default: 'open' },
             assigneeId: { type: 'string' },
@@ -123,18 +138,19 @@ export async function taskRoutes(app: FastifyInstance) {
       },
     },
     async (req) => {
-      const where = ['household_id = ?'];
+      const where = ['t.household_id = ?'];
       const values: string[] = [req.householdId];
-      if (req.query.listId) { where.push('list_id = ?'); values.push(req.query.listId); }
-      if (req.query.assigneeId) { where.push('assignee_id = ?'); values.push(req.query.assigneeId); }
-      if (req.query.categoryId) { where.push('category_id = ?'); values.push(req.query.categoryId); }
-      if (req.query.status === 'open') where.push('completed_at IS NULL');
-      if (req.query.status === 'completed') where.push('completed_at IS NOT NULL');
+      if (req.query.listId) { where.push('t.list_id = ?'); values.push(req.query.listId); }
+      if (req.query.parentId) { where.push('t.parent_id = ?'); values.push(req.query.parentId); }
+      if (req.query.assigneeId) { where.push('t.assignee_id = ?'); values.push(req.query.assigneeId); }
+      if (req.query.categoryId) { where.push('t.category_id = ?'); values.push(req.query.categoryId); }
+      if (req.query.status === 'open') where.push('t.completed_at IS NULL');
+      if (req.query.status === 'completed') where.push('t.completed_at IS NOT NULL');
       // Open tasks plus anything completed since this time (used by Home Assistant to show recent completions).
-      if (req.query.completedAfter) { where.push('(completed_at IS NULL OR completed_at >= ?)'); values.push(new Date(req.query.completedAfter).toISOString()); }
+      if (req.query.completedAfter) { where.push('(t.completed_at IS NULL OR t.completed_at >= ?)'); values.push(new Date(req.query.completedAfter).toISOString()); }
 
       const rows = db
-        .prepare(`SELECT * FROM tasks WHERE ${where.join(' AND ')} ORDER BY position, created_at`)
+        .prepare(`${SELECT_TASKS} WHERE ${where.join(' AND ')} ORDER BY t.position, t.created_at`)
         .all(...values) as unknown as TaskRow[];
       return rows.map(toTask);
     },
@@ -145,7 +161,14 @@ export async function taskRoutes(app: FastifyInstance) {
     { schema: { tags: ['tasks'], body: { type: 'object', required: ['title'], properties: taskBodyProps } } },
     async (req, reply) => {
       const b = req.body;
+      let parent: TaskRow | undefined;
+      if (b.parentId) {
+        parent = findTask(b.parentId, req.householdId);
+        if (!parent) return reply.code(400).send({ error: 'Unknown goal' });
+        if (parent.parent_id) return reply.code(400).send({ error: 'A step cannot have steps of its own' });
+      }
       const listId =
+        parent?.list_id ??
         b.listId ??
         (db.prepare('SELECT id FROM lists WHERE household_id = ? ORDER BY position, created_at LIMIT 1').get(req.householdId) as
           | { id: string }
@@ -159,12 +182,12 @@ export async function taskRoutes(app: FastifyInstance) {
       const id = newId();
       const ts = now();
       db.prepare(
-        `INSERT INTO tasks (id, household_id, list_id, category_id, title, notes, due_at, priority, difficulty, tags,
+        `INSERT INTO tasks (id, household_id, list_id, parent_id, category_id, title, notes, due_at, priority, difficulty, tags,
                             assignee_id, position, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
-        id, req.householdId, listId, b.categoryId ?? null, b.title, b.notes ?? '', b.dueAt ?? null, b.priority ?? 'medium', b.difficulty ?? 'easy',
-        JSON.stringify(b.tags ?? []), b.assigneeId ?? null, b.position ?? 0, req.user.sub, ts, ts,
+        id, req.householdId, listId, parent?.id ?? null, b.categoryId !== undefined ? b.categoryId : (parent?.category_id ?? null), b.title, b.notes ?? '', b.dueAt ?? null, b.priority ?? 'medium', b.difficulty ?? 'easy',
+        JSON.stringify(b.tags ?? []), b.assigneeId ?? null, b.position ?? (parent ? parent.subtask_total : 0), req.user.sub, ts, ts,
       );
       return reply.code(201).send(toTask(findTask(id, req.householdId)!));
     },
@@ -230,18 +253,78 @@ export async function taskRoutes(app: FastifyInstance) {
     if (!task.completed_at) {
       const ts = now();
       events = transaction(db, () => {
-        db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?')
-          .run(ts, userId, ts, task.id);
-        return onTaskCompleted(db, who, task, ts);
+        const complete = (t: TaskRow) => {
+          db.prepare('UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?').run(ts, userId, ts, t.id);
+          return onTaskCompleted(db, who, t, ts);
+        };
+        const result = complete(task);
+        // The last step of a goal completes the goal too, with its own XP.
+        const parent = task.parent_id ? findTask(task.parent_id, req.householdId) : undefined;
+        if (parent && !parent.completed_at && parent.subtask_done === parent.subtask_total) result.push(...complete(parent));
+        return result;
       });
     }
     return { ...toTask(findTask(task.id, req.householdId)!), events: gamificationEnabled(db, who) ? events : [] };
   });
 
+  // Undo a completion: the task is open again and whoever was credited loses its XP and coins.
+  // Only the person credited or an admin can undo. Reopening a step of a finished goal reopens the goal.
   app.post<{ Params: IdParams }>('/:id/uncomplete', { schema: { tags: ['tasks'], params: idParams } }, async (req, reply) => {
     const task = findTask(req.params.id, req.householdId);
     if (!task) return reply.code(404).send({ error: 'Task not found' });
-    db.prepare('UPDATE tasks SET completed_at = NULL, completed_by = NULL, updated_at = ? WHERE id = ?').run(now(), task.id);
-    return toTask(findTask(task.id, req.householdId)!);
+    if (!task.completed_at) return { ...toTask(task), events: [] };
+    if (req.role !== 'admin' && task.completed_by && task.completed_by !== req.user.sub) {
+      return reply.code(403).send({ error: 'Only the person who completed it or an admin can undo this' });
+    }
+    const events = transaction(db, () => {
+      const reopen = (t: TaskRow) => {
+        db.prepare('UPDATE tasks SET completed_at = NULL, completed_by = NULL, updated_at = ? WHERE id = ?').run(now(), t.id);
+        return t.completed_by ? onTaskUncompleted(db, { householdId: req.householdId, userId: t.completed_by }, t, t.completed_at!) : [];
+      };
+      const result = reopen(task);
+      const parent = task.parent_id ? findTask(task.parent_id, req.householdId) : undefined;
+      if (parent?.completed_at) result.push(...reopen(parent));
+      return result;
+    });
+    return { ...toTask(findTask(task.id, req.householdId)!), events };
   });
+
+  // Everything completed in the household, newest first, with who did it and the XP it paid.
+  app.get<{ Querystring: { limit?: number; before?: string } }>(
+    '/history',
+    {
+      schema: {
+        tags: ['tasks'],
+        querystring: {
+          type: 'object',
+          properties: { limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 }, before: { type: 'string', format: 'date-time' } },
+        },
+      },
+    },
+    async (req) => {
+      const rows = db
+        .prepare(
+          `SELECT h.*, u.name AS completed_by_name, p.title AS parent_title, l.xp AS earned_xp, l.coins AS earned_coins
+           FROM (${SELECT_TASKS} WHERE t.household_id = ? AND t.completed_at IS NOT NULL AND t.completed_at < ?) h
+           LEFT JOIN users u ON u.id = h.completed_by
+           LEFT JOIN tasks p ON p.id = h.parent_id
+           LEFT JOIN xp_ledger l ON l.household_id = h.household_id AND l.user_id = h.completed_by
+             AND l.reason = 'task_completed' AND l.ref_id = h.id
+           ORDER BY h.completed_at DESC LIMIT ?`,
+        )
+        .all(req.householdId, req.query.before ? new Date(req.query.before).toISOString() : '9999', req.query.limit ?? 50) as unknown as (TaskRow & {
+        completed_by_name: string | null;
+        parent_title: string | null;
+        earned_xp: number | null;
+        earned_coins: number | null;
+      })[];
+      return rows.map((r) => ({
+        ...toTask(r),
+        completedByName: r.completed_by_name,
+        parentTitle: r.parent_title,
+        xp: r.earned_xp ?? 0,
+        coins: r.earned_coins ?? 0,
+      }));
+    },
+  );
 }

@@ -60,7 +60,7 @@ function Shell() {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[300px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r-2 border-line p-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line p-5 lg:flex">
         {gamified ? <Hud layout="rail" /> : <p className="font-display text-[24px] font-extrabold">QuestLog</p>}
         <nav aria-label="Main" className="flex flex-col gap-1">
           {[...TABS, { screen: 'settings' as const, label: 'Settings', href: '#/settings', icon: <Gear /> }].map((t) => (
@@ -89,7 +89,7 @@ function Shell() {
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b-2 border-line bg-ground/95 px-4 pt-[calc(env(safe-area-inset-top)+10px)] pb-3 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-ground/95 px-4 pt-[calc(env(safe-area-inset-top)+10px)] pb-3 backdrop-blur lg:hidden">
           <div className="min-w-0 flex-1">
             {gamified ? <Hud layout="bar" /> : <p className="font-display text-[22px] font-extrabold">QuestLog</p>}
           </div>
@@ -102,7 +102,7 @@ function Shell() {
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t-2 border-line bg-ground/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-ground/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         >
           {TABS.map((t) => (
             <a

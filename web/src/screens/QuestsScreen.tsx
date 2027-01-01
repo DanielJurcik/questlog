@@ -66,12 +66,12 @@ export function QuestsScreen() {
 
       <section className="mt-8">
         <h2 className="font-display text-[22px] font-bold">Today</h2>
-        <ul className="divide-y-2 divide-line/70">{daily.map((q) => <QuestRow key={q.id} quest={q} />)}</ul>
+        <ul className="divide-y divide-line">{daily.map((q) => <QuestRow key={q.id} quest={q} />)}</ul>
       </section>
 
       <section className="mt-8">
         <h2 className="font-display text-[22px] font-bold">This week</h2>
-        <ul className="divide-y-2 divide-line/70">{weekly.map((q) => <QuestRow key={q.id} quest={q} />)}</ul>
+        <ul className="divide-y divide-line">{weekly.map((q) => <QuestRow key={q.id} quest={q} />)}</ul>
       </section>
 
       <section className="mt-10">

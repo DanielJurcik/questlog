@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { now } from '../db.ts';
+import { now, transaction } from '../db.ts';
+import { addSampleData, deleteAllData } from '../household/sampleData.ts';
 import { publish } from '../events.ts';
 import type { Role } from '../app.ts';
 
@@ -41,6 +42,34 @@ export async function householdRoutes(app: FastifyInstance) {
       if (Number(result.changes) === 0) return reply.code(409).send({ error: 'Already a member' });
       publish(req.householdId, { type: 'members_changed' });
       return reply.code(201).send({ userId: user.id, name: user.name, role: req.body.role });
+    },
+  );
+
+  const changedEverything = (householdId: string) => {
+    for (const type of ['tasks_changed', 'lists_changed', 'categories_changed', 'rewards_changed']) publish(householdId, { type });
+  };
+
+  app.post('/sample-data', { schema: { tags: ['household'] } }, async (req, reply) => {
+    if (req.role !== 'admin') return reply.code(403).send({ error: 'Only admins can add sample data' });
+    const result = transaction(db, () => addSampleData(db, req.householdId, req.user.sub));
+    changedEverything(req.householdId);
+    return reply.code(201).send(result);
+  });
+
+  // Destructive, so the client must send the exact confirmation phrase.
+  app.post<{ Body: { confirm: string } }>(
+    '/delete-all-data',
+    {
+      schema: {
+        tags: ['household'],
+        body: { type: 'object', required: ['confirm'], properties: { confirm: { type: 'string', const: 'delete everything' } } },
+      },
+    },
+    async (req, reply) => {
+      if (req.role !== 'admin') return reply.code(403).send({ error: 'Only admins can delete all data' });
+      transaction(db, () => deleteAllData(db, req.householdId));
+      changedEverything(req.householdId);
+      return reply.code(204).send();
     },
   );
 }

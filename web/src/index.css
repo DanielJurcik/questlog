@@ -1,37 +1,38 @@
 @import 'tailwindcss';
 
-/* Merit-badge palette: lichen ground, forest ink, moss actions, marigold for XP and coins only, berry for streaks and urgency. */
+/* Quiet, near-white ground and black pill actions, so the color lives where it means something: goal cards,
+   category pills, marigold for XP and coins, berry for streaks and urgency. "moss" is the primary action color. */
 :root {
-  --ground: #f3f5ef;
-  --surface: #fbfcf9;
-  --ink: #1d2b24;
-  --ink-soft: #56665c;
-  --moss: #3e6b4f;
+  --ground: #f4f5f4;
+  --surface: #ffffff;
+  --ink: #141615;
+  --ink-soft: #6a706c;
+  --moss: #141615;
   --moss-ink: #ffffff;
   --marigold: #f2b233;
   --marigold-ink: #3a2a00;
-  --berry: #b8325a;
-  --line: #cbd3c8;
+  --berry: #d6336c;
+  --line: #e2e5e3;
   /* Category pills: how much of the category color tints the pill and its edge. */
-  --chip-tint: 16%;
-  --chip-edge: 45%;
+  --chip-tint: 14%;
+  --chip-edge: 35%;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #151d18;
-    --surface: #1c2620;
-    --ink: #e6ece4;
-    --ink-soft: #9daea3;
-    --moss: #7fb08f;
-    --moss-ink: #0f1a13;
+    --ground: #0e100f;
+    --surface: #191c1a;
+    --ink: #f1f3f2;
+    --ink-soft: #9ba29e;
+    --moss: #f1f3f2;
+    --moss-ink: #0e100f;
     --marigold: #f2b233;
     --marigold-ink: #2a1e00;
-    --berry: #ec7b9b;
-    --line: #2e3b33;
-    --chip-tint: 30%;
-    --chip-edge: 80%;
+    --berry: #f06d97;
+    --line: #2a2e2c;
+    --chip-tint: 28%;
+    --chip-edge: 70%;
     color-scheme: dark;
   }
 }
@@ -80,6 +81,22 @@ body {
 button:not(:disabled),
 summary {
   cursor: pointer;
+}
+
+/* A goal card: its category color, bent toward two neighboring hues, with fine horizontal grain. */
+.goal-card {
+  --c: #2f6fb0;
+  /* Dark enough for white text whatever the category color is. */
+  --base: oklch(from var(--c) min(l, 0.56) c h);
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 4px),
+    radial-gradient(120% 90% at 85% 15%, oklch(from var(--base) calc(l + 0.14) c calc(h + 50)) 0%, transparent 60%),
+    radial-gradient(90% 80% at 15% 100%, oklch(from var(--base) calc(l - 0.13) calc(c + 0.03) calc(h + 8)) 0%, transparent 65%),
+    var(--base);
+  color: #fff;
+}
+.goal-card .goal-ink-soft {
+  color: rgb(255 255 255 / 0.78);
 }
 
 .no-scrollbar {

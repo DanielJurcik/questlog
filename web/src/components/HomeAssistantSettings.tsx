@@ -59,7 +59,7 @@ export function HomeAssistantSettings({ isAdmin }: { isAdmin: boolean }) {
               '. If Home Assistant runs on another machine, use this computer’s network address instead of localhost, like http://192.168.1.50:8080.'}
           </p>
           <div className="mt-3 flex gap-3">
-            <button onClick={copy} className="rounded-xl bg-moss px-4 py-2 font-bold text-moss-ink">
+            <button onClick={copy} className="rounded-full bg-moss px-4 py-2 font-bold text-moss-ink">
               {copied ? 'Copied' : 'Copy token'}
             </button>
             <button onClick={() => setFresh(null)} className="rounded-xl px-4 py-2 font-bold text-ink-soft hover:bg-line/60">
@@ -68,14 +68,14 @@ export function HomeAssistantSettings({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </div>
       ) : (
-        <button onClick={createToken} disabled={create.isPending} className="mt-4 rounded-xl border-2 border-line px-4 py-2 font-bold">
+        <button onClick={createToken} disabled={create.isPending} className="mt-4 rounded-full border-2 border-line px-4 py-2 font-bold">
           Create token
         </button>
       )}
       {error && <p className="mt-2 text-[15px] font-bold text-berry">{error}</p>}
 
       {tokens.length > 0 && (
-        <ul className="mt-4 divide-y-2 divide-line/70">
+        <ul className="mt-4 divide-y divide-line">
           {tokens.map((t) => (
             <li key={t.id} className="flex items-center gap-4 py-3">
               <div className="flex-1 text-[15px]">

@@ -93,7 +93,7 @@ export function AuthScreen() {
 
           {error && <p className="text-[15px] font-bold text-berry">{error}</p>}
 
-          <button type="submit" disabled={busy} className="w-full rounded-xl bg-moss py-3 font-display text-[17px] font-bold text-moss-ink disabled:opacity-60">
+          <button type="submit" disabled={busy} className="w-full rounded-full bg-moss py-3 font-display text-[17px] font-bold text-moss-ink disabled:opacity-60">
             {busy ? 'One moment…' : mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
 

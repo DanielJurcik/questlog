@@ -15,7 +15,7 @@ export function SkillsSection({ skills }: { skills: Skill[] }) {
           , then pick one when you add a task.
         </p>
       ) : (
-        <ul className="divide-y-2 divide-line/70">
+        <ul className="divide-y divide-line">
           {skills.map((s) => {
             const pct = Math.min(s.xpIntoLevel / (s.xpForNextLevel || 1), 1) * 100;
             return (

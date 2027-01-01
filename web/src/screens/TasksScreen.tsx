@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { List, Member, Task } from '../api/types.ts';
-import { useCategories, useDoneTasks, useListActions, useOpenTasks, useTaskActions } from '../api/queries.ts';
+import { useCategories, useListActions, useMe, useOpenTasks, useTaskActions } from '../api/queries.ts';
 import { bucketOf, byDue, todayEnd, type Bucket } from '../lib/dates.ts';
 import { hrefFor, navigate, type Route } from '../lib/route.ts';
 import { useCelebrations } from '../components/Celebrations.tsx';
@@ -8,6 +8,8 @@ import { QuickAdd } from '../components/QuickAdd.tsx';
 import { TaskRow } from '../components/TaskRow.tsx';
 import { TaskSheet } from '../components/TaskSheet.tsx';
 import { Search } from '../components/icons.tsx';
+import { GoalSheet, GoalsSection } from '../components/Goals.tsx';
+import { History } from '../components/History.tsx';
 
 type TasksRoute = Extract<Route, { screen: 'tasks' }>;
 
@@ -16,13 +18,18 @@ const SMART_VIEWS = [
   ['upcoming', 'Upcoming'],
   ['overdue', 'Overdue'],
   ['all', 'All open'],
-  ['done', 'Done'],
+  ['done', 'History'],
 ] as const;
 
 const longDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
+const isGoal = (t: Task) => t.subtasks.total > 0 && !t.parentId;
+
 function inView(route: TasksRoute, task: Task): boolean {
+  if (isGoal(task)) return false;
   const bucket: Bucket = bucketOf(task);
+  // Steps live in their goal card; they join the list only when they are due.
+  if (task.parentId && (route.view === 'all' || route.view === 'list' || bucket === 'someday')) return false;
   switch (route.view) {
     case 'today':
       return bucket === 'today' || bucket === 'overdue';
@@ -115,7 +122,8 @@ export function useTaskCounts() {
 
 export function TasksScreen({ route, lists, members }: { route: TasksRoute; lists: List[]; members: Member[] }) {
   const open = useOpenTasks();
-  const done = useDoneTasks(route.view === 'done');
+  const me = useMe().data;
+  const isAdmin = me?.households.find((h) => h.id === me.activeHouseholdId)?.role === 'admin';
   const categories = useCategories().data ?? [];
   const actions = useTaskActions();
   const listActions = useListActions();
@@ -123,6 +131,10 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
   const counts = useTaskCounts();
   const [lingering, setLingering] = useState<Record<string, Task>>({});
   const [selected, setSelected] = useState<Task | null>(null);
+  // undefined: closed, null: creating a new goal.
+  const [goalSheet, setGoalSheet] = useState<{ goal: Task | null; addStep?: boolean } | undefined>();
+  const [justDone, setJustDone] = useState<Task | null>(null);
+  const justDoneTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,13 +165,21 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
   const tasks = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matches = (t: Task) => !q || t.title.toLowerCase().includes(q) || t.tags.some((tag) => tag.includes(q.replace(/^#/, '')));
-    if (route.view === 'done') {
-      return (done.data ?? []).filter(matches).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-    }
     const byId = new Map((open.data ?? []).map((t) => [t.id, t]));
     for (const t of Object.values(lingering)) if (!byId.has(t.id)) byId.set(t.id, t);
     return [...byId.values()].filter((t) => (searching && q ? true : inView(route, t)) && matches(t)).sort(byDue);
-  }, [open.data, done.data, lingering, route, query, searching]);
+  }, [open.data, lingering, route, query, searching]);
+
+  const goalsById = useMemo(() => new Map((open.data ?? []).filter(isGoal).map((g) => [g.id, g])), [open.data]);
+  const goals = useMemo(
+    () =>
+      [...goalsById.values()]
+        .filter((g) => route.view !== 'list' || g.listId === route.listId)
+        .filter((g) => !query.trim() || g.title.toLowerCase().includes(query.trim().toLowerCase()))
+        .sort(byDue),
+    [goalsById, route, query],
+  );
+  const showGoals = route.view === 'today' || route.view === 'all' || route.view === 'list';
 
   async function toggle(task: Task) {
     setError(null);
@@ -174,6 +194,9 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
     try {
       const res = await actions.complete.mutateAsync(task.id);
       celebrate(res.events);
+      setJustDone(task);
+      clearTimeout(justDoneTimer.current);
+      justDoneTimer.current = setTimeout(() => setJustDone(null), 6000);
     } catch (e) {
       setLingering(({ [task.id]: _, ...rest }) => rest);
       setError((e as Error).message);
@@ -183,12 +206,19 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
   const defaults =
     route.view === 'list' ? { listId: route.listId } : route.view === 'today' ? { dueAt: todayEnd().toISOString() } : {};
 
+  async function undoJustDone() {
+    if (!justDone) return;
+    const task = justDone;
+    setJustDone(null);
+    await actions.reopen.mutateAsync(task.id).catch((e: Error) => setError(e.message));
+  }
+
   const empty = {
     today: 'Nothing due today. Add a task above, or pull one forward from Upcoming.',
     upcoming: 'Nothing scheduled yet. Add a date like “fri” or “in 3 days” when you create a task.',
     overdue: 'Nothing overdue.',
     all: 'No open tasks. Add one above.',
-    done: 'Completed tasks show up here.',
+    done: '',
     list: 'This list is empty. Add the first task above.',
   }[route.view];
 
@@ -225,7 +255,7 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
           onKeyDown={(e) => e.key === 'Escape' && (setSearching(false), setQuery(''))}
           placeholder="Search all open tasks"
           aria-label="Search all open tasks"
-          className="mt-4 w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px] outline-none focus:border-moss"
+          className="mt-4 w-full rounded-2xl border-2 border-line bg-surface px-4 py-2.5 text-[17px] outline-none focus:border-moss"
         />
       )}
 
@@ -244,14 +274,27 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
 
       {error && <p className="mt-4 text-[15px] font-bold text-berry">{error}</p>}
 
-      {open.isLoading ? (
+      {showGoals && !open.isLoading && !(searching && query && goals.length === 0) && (
+        <GoalsSection
+          goals={goals}
+          categories={categories}
+          onOpen={(goal, addStep) => setGoalSheet({ goal, addStep })}
+          onNew={() => setGoalSheet({ goal: null })}
+        />
+      )}
+
+      {showGoals && tasks.length > 0 && <h2 className="mt-8 font-display text-[22px] font-bold">Tasks</h2>}
+
+      {route.view === 'done' ? (
+        <History query={query} isAdmin={isAdmin} />
+      ) : open.isLoading ? (
         <p className="mt-10 text-ink-soft">Loading tasks…</p>
       ) : open.isError ? (
         <p className="mt-10 font-bold text-berry">Couldn't load tasks: {open.error.message}. Check your connection and reload.</p>
       ) : tasks.length === 0 ? (
-        <p className="mt-10 max-w-sm text-[17px] text-ink-soft">{query ? `No tasks match “${query}”.` : empty}</p>
+        <p className="mt-8 max-w-sm text-[17px] text-ink-soft">{query ? `No tasks match “${query}”.` : empty}</p>
       ) : (
-        <ul className="mt-4 divide-y-2 divide-line/70">
+        <ul className="mt-2 divide-y divide-line">
           {tasks.map((t) => (
             <TaskRow
               key={t.id}
@@ -261,6 +304,7 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
               categories={categories}
               onToggle={toggle}
               onOpen={setSelected}
+              goalTitle={t.parentId ? goalsById.get(t.parentId)?.title : undefined}
             />
           ))}
         </ul>
@@ -292,7 +336,41 @@ export function TasksScreen({ route, lists, members }: { route: TasksRoute; list
         </div>
       )}
 
-      {selected && <TaskSheet task={selected} lists={lists} members={members} categories={categories} onClose={() => setSelected(null)} />}
+      {justDone && (
+        <div role="status" className="toast-in fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-full bg-ink py-2 pr-2 pl-5 text-ground shadow-lg lg:bottom-8">
+          <span className="min-w-0 flex-1 truncate text-[15px]">Completed “{justDone.title}”</span>
+          <button onClick={undoJustDone} className="shrink-0 rounded-full bg-ground/15 px-4 py-2 text-[15px] font-bold hover:bg-ground/25">
+            Undo
+          </button>
+        </div>
+      )}
+
+      {selected && (
+        <TaskSheet
+          task={selected}
+          lists={lists}
+          members={members}
+          categories={categories}
+          onClose={() => setSelected(null)}
+          onAddSteps={(task) => {
+            setSelected(null);
+            setGoalSheet({ goal: task, addStep: true });
+          }}
+        />
+      )}
+      {goalSheet && (
+        <GoalSheet
+          goal={goalSheet.goal && (goalsById.get(goalSheet.goal.id) ?? goalSheet.goal)}
+          focusAdd={goalSheet.addStep}
+          categories={categories}
+          defaults={defaults}
+          onClose={() => setGoalSheet(undefined)}
+          onEditDetails={(goal) => {
+            setGoalSheet(undefined);
+            setSelected(goal);
+          }}
+        />
+      )}
     </div>
   );
 }

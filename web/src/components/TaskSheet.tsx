@@ -10,14 +10,14 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   return (
     <fieldset>
       <legend className="mb-1.5 text-[14px] font-bold text-ink-soft">{label}</legend>
-      <div className="flex rounded-xl border-2 border-line p-0.5">
+      <div className="flex rounded-full border-2 border-line p-0.5">
         {options.map(([v, text]) => (
           <button
             type="button"
             key={v}
             aria-pressed={value === v}
             onClick={() => onChange(v)}
-            className={`flex-1 rounded-[9px] py-2 text-[15px] font-bold ${value === v ? 'bg-moss text-moss-ink' : 'text-ink-soft'}`}
+            className={`flex-1 rounded-full py-2 text-[15px] font-bold ${value === v ? 'bg-moss text-moss-ink' : 'text-ink-soft'}`}
           >
             {text}
           </button>
@@ -34,7 +34,7 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   </label>
 );
 
-const inputClass = 'w-full rounded-xl border-2 border-line bg-surface px-3 py-2.5 text-[17px] outline-none focus:border-moss';
+const inputClass = 'w-full rounded-2xl border-2 border-line bg-surface px-4 py-2.5 text-[17px] outline-none focus:border-moss';
 
 export function TaskSheet({
   task,
@@ -42,7 +42,10 @@ export function TaskSheet({
   members,
   categories,
   onClose,
+  onAddSteps,
 }: {
+  /** Open the goal view to break this task into steps. */
+  onAddSteps?: (task: Task) => void;
   task: Task;
   lists: List[];
   members: Member[];
@@ -112,10 +115,10 @@ export function TaskSheet({
         aria-label="Task details"
         onSubmit={save}
         onClick={(e) => e.stopPropagation()}
-        className="sheet-in flex max-h-[92dvh] w-full flex-col rounded-t-3xl bg-ground lg:max-h-none lg:max-w-md lg:rounded-none lg:border-l-2 lg:border-line"
+        className="sheet-in flex max-h-[92dvh] w-full flex-col rounded-t-[32px] bg-ground lg:max-h-none lg:max-w-md lg:rounded-none lg:border-l lg:border-line"
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h2 className="font-display text-[20px] font-bold">Task details</h2>
+          <h2 className="font-display text-[20px] font-bold">{task.subtasks.total > 0 ? 'Goal details' : task.parentId ? 'Step details' : 'Task details'}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-2 text-ink-soft hover:bg-line/50">
             <Close />
           </button>
@@ -167,16 +170,22 @@ export function TaskSheet({
           <Field label="Tags, separated by commas">
             <input value={draft.tags} onChange={(e) => set('tags', e.target.value)} placeholder="chores, home" className={inputClass} />
           </Field>
+          {onAddSteps && !task.parentId && task.subtasks.total === 0 && (
+            <button type="button" onClick={() => onAddSteps(task)} className="w-full rounded-2xl border-2 border-dashed border-line px-4 py-3 text-left text-[15px] font-bold hover:border-ink-soft">
+              Break into steps
+              <span className="block font-normal text-ink-soft">It becomes a goal card, and each step earns XP.</span>
+            </button>
+          )}
           <Field label="Notes">
             <textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} rows={4} className={inputClass} />
           </Field>
           {error && <p className="text-[15px] font-bold text-berry">{error}</p>}
         </div>
-        <div className="flex items-center gap-3 border-t-2 border-line px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={remove} className="rounded-xl px-3 py-2.5 text-[15px] font-bold text-berry hover:bg-berry/10">
+        <div className="flex items-center gap-3 border-t border-line px-5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <button type="button" onClick={remove} className="rounded-full px-4 py-2.5 text-[15px] font-bold text-berry hover:bg-berry/10">
             Delete task
           </button>
-          <button type="submit" className="ml-auto rounded-xl bg-moss px-5 py-2.5 font-display text-[16px] font-bold text-moss-ink">
+          <button type="submit" className="ml-auto rounded-full bg-moss px-5 py-2.5 font-display text-[16px] font-bold text-moss-ink">
             Save changes
           </button>
         </div>

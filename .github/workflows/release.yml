@@ -1,35 +1,62 @@
-# Publishes a release when a version tag (v1.2.3) is pushed:
+# Publishes a release whenever a merge to main changes the App version (ha-app/config.yaml):
 # - the Home Assistant App image for each architecture, on GitHub's container registry
-# - a GitHub release, which HACS offers as an integration update
-# Home Assistant then shows both under Settings → Updates.
+# - the v<version> tag and a GitHub release, which HACS offers as an integration update
+# Home Assistant then shows both under Settings → Updates. Nobody needs to push a tag by hand.
+# Home Assistant reads the version from main, so it may offer the update about a minute before the
+# images are ready; an update tried in that minute fails and works once this workflow is done.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['ha-app/config.yaml']
+  # Re-run by hand (Actions → Release → Run workflow), e.g. if a release failed halfway.
+  workflow_dispatch:
 
 permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check versions match the tag
+      - name: Read the version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
           app=$(sed -n 's/^version: "\(.*\)"/\1/p' ha-app/config.yaml)
           integration=$(python3 -c 'import json; print(json.load(open("custom_components/questlog/manifest.json"))["version"])')
-          echo "tag $tag, app $app, integration $integration"
-          if [ "$tag" != "$app" ] || [ "$tag" != "$integration" ]; then
-            echo "::error::Set the version to $tag in ha-app/config.yaml and custom_components/questlog/manifest.json"
+          echo "app $app, integration $integration"
+          if [ "$app" != "$integration" ]; then
+            echo "::error::ha-app/config.yaml says $app but custom_components/questlog/manifest.json says $integration"
             exit 1
           fi
-          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+          if gh release view "v$app" >/dev/null 2>&1; then
+            echo "v$app is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
@@ -59,11 +86,11 @@ jobs:
           platforms: linux/arm64
           push: true
           provenance: false
-          tags: ghcr.io/danieljurcik/aarch64-questlog:${{ steps.version.outputs.version }}
+          tags: ghcr.io/danieljurcik/aarch64-questlog:${{ env.VERSION }}
           labels: |
             io.hass.type=addon
             io.hass.arch=aarch64
-            io.hass.version=${{ steps.version.outputs.version }}
+            io.hass.version=${{ env.VERSION }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
       - name: Publish amd64 image
@@ -73,17 +100,17 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          tags: ghcr.io/danieljurcik/amd64-questlog:${{ steps.version.outputs.version }}
+          tags: ghcr.io/danieljurcik/amd64-questlog:${{ env.VERSION }}
           labels: |
             io.hass.type=addon
             io.hass.arch=amd64
-            io.hass.version=${{ steps.version.outputs.version }}
+            io.hass.version=${{ env.VERSION }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
-      - name: Create the GitHub release
+      - name: Tag and create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Release notes: this version's section of the App changelog.
-          awk -v v="## ${{ steps.version.outputs.version }}" '$0==v{on=1;next} /^## /{on=0} on' ha-app/CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --title "QuestLog $GITHUB_REF_NAME" --notes-file notes.md
+          awk -v v="## $VERSION" '$0==v{on=1;next} /^## /{on=0} on' ha-app/CHANGELOG.md > notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "QuestLog v$VERSION" --notes-file notes.md

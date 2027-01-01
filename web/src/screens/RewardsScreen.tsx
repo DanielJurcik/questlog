@@ -119,7 +119,7 @@ export function RewardsScreen() {
               aria-label="Reward name"
               className="min-w-48 flex-1 rounded-xl border-2 border-line bg-ground px-3 py-2.5 text-[17px] outline-none focus:border-moss"
             />
-            <label className="flex items-center gap-2 rounded-xl border-2 border-line bg-ground px-3 focus-within:border-moss">
+            <label className="field flex items-center gap-2 rounded-xl border-2 border-line bg-ground px-3 focus-within:border-moss">
               <Coin width={18} height={18} />
               <span className="sr-only">Price in coins</span>
               <input

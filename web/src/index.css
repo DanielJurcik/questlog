@@ -12,6 +12,9 @@
   --marigold-ink: #3a2a00;
   --berry: #b8325a;
   --line: #cbd3c8;
+  /* Category pills: how much of the category color tints the pill and its edge. */
+  --chip-tint: 16%;
+  --chip-edge: 45%;
   color-scheme: light;
 }
 
@@ -27,6 +30,8 @@
     --marigold-ink: #2a1e00;
     --berry: #ec7b9b;
     --line: #2e3b33;
+    --chip-tint: 30%;
+    --chip-edge: 80%;
     color-scheme: dark;
   }
 }
@@ -60,6 +65,16 @@ body {
 :focus-visible {
   outline: 2px solid var(--moss);
   outline-offset: 2px;
+}
+
+/* An input inside a bordered box (quick add, coin cost): the whole box gets the focus ring, following
+   its rounded corners, instead of a square ring around the bare input inside it. */
+.field:focus-within {
+  outline: 2px solid var(--moss);
+  outline-offset: 2px;
+}
+.field :focus-visible {
+  outline: none;
 }
 
 button:not(:disabled),

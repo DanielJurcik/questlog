@@ -31,14 +31,15 @@ export function SkillsSection({ skills }: { skills: Skill[] }) {
                   </p>
                 </div>
                 <div
-                  className="mt-2 h-2.5 overflow-hidden rounded-full bg-line"
+                  className="mt-2 h-2.5 overflow-hidden rounded-full"
+                  style={{ background: `color-mix(in oklab, ${s.color ?? 'var(--marigold)'} 18%, var(--line))` }}
                   role="progressbar"
                   aria-label={`${s.name} skill progress`}
                   aria-valuemin={0}
                   aria-valuemax={s.xpForNextLevel}
                   aria-valuenow={s.xpIntoLevel}
                 >
-                  <div className="h-full rounded-full bg-marigold transition-[width] duration-700" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, background: s.color ?? 'var(--marigold)' }} />
                 </div>
                 <p className="mt-1 text-[13px] text-ink-soft tabular-nums">
                   {s.xp === 0 ? 'No XP yet' : `${s.xpIntoLevel} of ${s.xpForNextLevel} XP to level ${s.level + 1}`}

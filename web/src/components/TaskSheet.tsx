@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Category, List, Member, Priority, Task } from '../api/types.ts';
 import { DifficultyPicker } from './DifficultyPicker.tsx';
+import { CategoryPicker } from './CategoryDot.tsx';
 import { useTaskActions } from '../api/queries.ts';
 import { fromLocalInput, toLocalInput } from '../lib/dates.ts';
 import { Close } from './icons.tsx';
@@ -137,16 +138,10 @@ export function TaskSheet({
             <DifficultyPicker value={draft.difficulty} onChange={(v) => set('difficulty', v)} showXp />
           </fieldset>
           {categories.length > 0 && (
-            <Field label="Category (its skill gets this task's XP too)">
-              <select value={draft.categoryId} onChange={(e) => set('categoryId', e.target.value)} className={inputClass}>
-                <option value="">No category</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <fieldset className="min-w-0">
+              <legend className="mb-1 text-[14px] font-bold text-ink-soft">Category (its skill gets this task's XP too)</legend>
+              <CategoryPicker categories={categories} value={draft.categoryId || null} onChange={(id) => set('categoryId', id ?? '')} />
+            </fieldset>
           )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="List">

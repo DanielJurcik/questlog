@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useCategories, useCategoryActions } from '../api/queries.ts';
 import type { Category } from '../api/types.ts';
-import { CATEGORY_COLORS, CategoryDot } from './CategoryDot.tsx';
+import { CATEGORY_COLORS, CategoryChip } from './CategoryDot.tsx';
 
 function ColorSwatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
@@ -68,8 +68,9 @@ function CategoryRow({ category, canEdit }: { category: Category; canEdit: boole
 
   return (
     <li className="flex items-center gap-3 py-3">
-      <CategoryDot color={category.color} size={12} />
-      <span className="flex-1 text-[17px]">{category.name}</span>
+      <span className="flex-1">
+        <CategoryChip category={category} size="normal" />
+      </span>
       {canEdit && (
         <>
           <button onClick={() => setEditing(true)} className="text-[15px] font-bold text-ink-soft hover:text-ink">

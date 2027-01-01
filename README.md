@@ -36,7 +36,7 @@ web/              React + Vite + Tailwind PWA (iPhone-first, Capacitor-ready)
   src/realtime.ts live updates over the event stream
 custom_components/questlog/   Home Assistant integration (HACS-ready), bundled dashboard card
 ha-app/           Home Assistant App: runs the QuestLog server on the Home Assistant device
-repository.yaml   lets this repo be added as a Home Assistant app repository (once public)
+repository.yaml   lets this repo be added as a Home Assistant app repository
 home-assistant/   integration docs, card source, examples, tests — see home-assistant/README.md
 docs/PROMPT.md    product spec
 ```
@@ -92,13 +92,14 @@ See [ha-app/DOCS.md](ha-app/DOCS.md) for first start, phone access and connectin
 
 ### Releasing an update
 
-1. Set the new version in `ha-app/config.yaml` and `custom_components/questlog/manifest.json`, and add a
-   section for it to `ha-app/CHANGELOG.md` (it becomes the release notes).
-2. Commit to `main`, then tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
+Set the new version in `ha-app/config.yaml` and `custom_components/questlog/manifest.json`, add a
+section for it to `ha-app/CHANGELOG.md` (it becomes the release notes), and merge to `main`.
 
-The [release workflow](.github/workflows/release.yml) tests everything, publishes the app images and
-creates the GitHub release. Within a few hours Home Assistant lists both updates under
-**Settings → Updates**; **⋮ → Check for updates** in the App store and HACS picks them up at once.
+That's all: the [release workflow](.github/workflows/release.yml) sees the new version, runs the tests,
+publishes the app images, and creates the `v<version>` tag and GitHub release. Home Assistant lists both
+updates under **Settings → Updates** within a few hours; **⋮ → Check for updates** in the App store and
+HACS picks them up at once. Wait for the workflow to finish (about a minute) before updating: Home
+Assistant sees the new version as soon as it's merged, and an update tried before the images exist fails.
 
 ### Trying a change on the device before releasing
 

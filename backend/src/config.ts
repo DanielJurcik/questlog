@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 export interface Config {
   host: string;
   port: number;
@@ -6,6 +8,8 @@ export interface Config {
   /** `true` reflects any origin (dev default); otherwise an allow-list. */
   corsOrigins: true | string[];
   logger: boolean;
+  /** Pino level: debug, info, warn, error. Request lines are logged at info. */
+  logLevel: string;
   /** Built web app to serve at /, if present. */
   webDist: string | null;
   /** Serve /api/openapi.json. Off by default in production to save memory. */
@@ -24,7 +28,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     jwtSecret,
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((o) => o.trim()) : true,
     logger: env.LOG !== 'false',
-    webDist: env.WEB_DIST ?? new URL('../../web/dist', import.meta.url).pathname,
+    logLevel: env.LOG_LEVEL ?? 'info',
+    webDist: env.WEB_DIST ? resolve(env.WEB_DIST) : new URL('../../web/dist', import.meta.url).pathname,
     apiDocs: env.API_DOCS ? env.API_DOCS === 'true' : !production,
   };
 }

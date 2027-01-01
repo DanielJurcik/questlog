@@ -47,6 +47,15 @@ export function FamilyScreen() {
           {roleText[m.role]}
           {m.helpedOthers > 0 && `, helped with ${m.helpedOthers} ${m.helpedOthers === 1 ? 'task' : 'tasks'} this week`}
         </p>
+        {m.skills.length > 0 && (
+          <p className="text-[14px] text-ink-soft">
+            {[...m.skills]
+              .sort((a, b) => b.xp - a.xp)
+              .slice(0, 2)
+              .map((s) => `${s.name} ${s.level} (${s.title})`)
+              .join(', ')}
+          </p>
+        )}
       </div>
       <div className="text-right">
         <p className="font-display text-[18px] font-extrabold tabular-nums">{m.weekXp} XP</p>

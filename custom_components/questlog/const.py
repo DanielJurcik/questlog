@@ -7,7 +7,7 @@ from datetime import timedelta
 from homeassistant.const import Platform
 
 DOMAIN = "questlog"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 PLATFORMS: list[Platform] = [Platform.TODO, Platform.SENSOR, Platform.BINARY_SENSOR, Platform.EVENT]
 
@@ -23,7 +23,7 @@ CARD_URL = "/questlog_static/questlog-card.js"
 SIGNAL_GAME_EVENT = "questlog_game_event_{entry_id}"
 
 # Live-stream messages that only mean "something changed, refetch".
-CHANGE_HINTS = frozenset({"tasks_changed", "lists_changed", "rewards_changed", "members_changed"})
+CHANGE_HINTS = frozenset({"tasks_changed", "lists_changed", "rewards_changed", "members_changed", "categories_changed"})
 
 # Gamification events, fired on the bus as `questlog_<type>` and on each member's activity event entity.
 GAME_EVENT_TYPES = [
@@ -34,6 +34,7 @@ GAME_EVENT_TYPES = [
     "streak_broken",
     "quest_completed",
     "achievement_unlocked",
+    "skill_level_up",
     "reward_redeemed",
     "reward_approved",
     "reward_rejected",

@@ -1,15 +1,16 @@
 export type Priority = 'low' | 'medium' | 'high';
-export type Effort = 'S' | 'M' | 'L' | 'XL';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
 export type Role = 'admin' | 'member' | 'child';
 
 export interface Task {
   id: string;
   listId: string;
+  categoryId: string | null;
   title: string;
   notes: string;
   dueAt: string | null;
   priority: Priority;
-  effort: Effort;
+  difficulty: Difficulty;
   tags: string[];
   assigneeId: string | null;
   position: number;
@@ -22,13 +23,35 @@ export interface Task {
 
 export interface TaskInput {
   listId?: string;
+  categoryId?: string | null;
   title?: string;
   notes?: string;
   dueAt?: string | null;
   priority?: Priority;
-  effort?: Effort;
+  difficulty?: Difficulty;
   tags?: string[];
   assigneeId?: string | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  color: string | null;
+  icon: string | null;
+  position: number;
+  createdAt: string;
+}
+
+export interface Skill {
+  categoryId: string;
+  name: string;
+  color: string | null;
+  icon: string | null;
+  xp: number;
+  level: number;
+  title: string;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
 }
 
 export interface List {
@@ -87,6 +110,7 @@ export interface Profile {
   xpForNextLevel: number;
   streak: { current: number; longest: number; freezes: number; lastActiveDay: string | null };
   quests: Quest[];
+  skills: Skill[];
   achievements: Achievement[];
   settings: { enabled: boolean; leaderboard: boolean };
 }
@@ -108,6 +132,7 @@ export interface MemberStats {
   completedToday: number;
   xpIntoLevel: number;
   xpForNextLevel: number;
+  skills: { categoryId: string; name: string; level: number; title: string; xp: number }[];
 }
 
 export interface ApiToken {

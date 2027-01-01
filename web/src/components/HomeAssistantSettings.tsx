@@ -11,7 +11,9 @@ export function HomeAssistantSettings({ isAdmin }: { isAdmin: boolean }) {
   const [fresh, setFresh] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const serverUrl = getServerUrl() || window.location.origin;
+  // Inside Home Assistant's sidebar the page's own address is Home Assistant's, not QuestLog's.
+  const inHomeAssistant = window.location.pathname.includes('/hassio_ingress/');
+  const serverUrl = getServerUrl() || (inHomeAssistant ? 'http://local-questlog:8080' : window.location.origin);
 
   async function createToken() {
     setError(null);

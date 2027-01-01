@@ -3,10 +3,10 @@
 import { dayDiff } from './time.ts';
 
 export type Priority = 'low' | 'medium' | 'high';
-export type Effort = 'S' | 'M' | 'L' | 'XL';
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
 
 export const RULES = {
-  effortXp: { S: 10, M: 25, L: 50, XL: 100 } as Record<Effort, number>,
+  difficultyXp: { easy: 10, medium: 25, hard: 50, epic: 100 } as Record<Difficulty, number>,
   priorityMultiplier: { low: 1, medium: 1.5, high: 2 } as Record<Priority, number>,
   onTimeBonus: 0.2, // +20% when completed before the due time
   xpPerCoin: 10, // coins = ceil(xp / xpPerCoin)
@@ -22,10 +22,10 @@ export function coinsFor(xp: number): number {
   return xp > 0 ? Math.ceil(xp / RULES.xpPerCoin) : 0;
 }
 
-export function taskXp(task: { effort: Effort; priority: Priority; due_at: string | null }, completedAt: string) {
+export function taskXp(task: { difficulty: Difficulty; priority: Priority; due_at: string | null }, completedAt: string) {
   const onTime = task.due_at !== null && Date.parse(completedAt) <= Date.parse(task.due_at);
   const xp = Math.round(
-    RULES.effortXp[task.effort] * RULES.priorityMultiplier[task.priority] * (onTime ? 1 + RULES.onTimeBonus : 1),
+    RULES.difficultyXp[task.difficulty] * RULES.priorityMultiplier[task.priority] * (onTime ? 1 + RULES.onTimeBonus : 1),
   );
   return { xp, coins: coinsFor(xp), onTime };
 }
@@ -45,6 +45,34 @@ export function levelProgress(totalXp: number) {
   const level = levelFor(totalXp);
   const floor = xpForLevel(level);
   return { level, xpIntoLevel: totalXp - floor, xpForNextLevel: xpForLevel(level + 1) - floor };
+}
+
+// ---------- Skills (per category) ----------
+
+/** Total skill XP needed for skill level n. Gentler than the overall level curve: skills level up often. */
+export const xpForSkillLevel = (n: number): number => Math.round(50 * Math.pow(Math.max(n - 1, 0), 1.4));
+
+export function skillLevelFor(totalXp: number): number {
+  let level = 1;
+  while (xpForSkillLevel(level + 1) <= totalXp) level++;
+  return level;
+}
+
+/** Titles by minimum skill level, highest first. */
+export const SKILL_TITLES: [number, string][] = [
+  [12, 'Master'],
+  [8, 'Expert'],
+  [5, 'Adept'],
+  [3, 'Apprentice'],
+  [1, 'Novice'],
+];
+
+export const skillTitle = (level: number): string => SKILL_TITLES.find(([min]) => level >= min)![1];
+
+export function skillProgress(totalXp: number) {
+  const level = skillLevelFor(totalXp);
+  const floor = xpForSkillLevel(level);
+  return { level, title: skillTitle(level), xpIntoLevel: totalXp - floor, xpForNextLevel: xpForSkillLevel(level + 1) - floor };
 }
 
 // ---------- Streaks ----------
@@ -102,7 +130,7 @@ export function effectiveStreak(s: StreakState, today: string): number {
 
 export interface TaskFilter {
   priority?: Priority;
-  efforts?: Effort[];
+  difficulties?: Difficulty[];
   tag?: string;
   onTime?: boolean;
   beforeHour?: number; // local hour, exclusive
@@ -122,7 +150,7 @@ export const QUEST_TEMPLATES: QuestTemplate[] = [
   { id: 'd_any5', period: 'day', title: 'Complete 5 tasks', target: 5, xp: 50, filter: {} },
   { id: 'd_high2', period: 'day', title: 'Finish 2 high-priority tasks', target: 2, xp: 40, filter: { priority: 'high' } },
   { id: 'd_morning', period: 'day', title: 'Complete a task before noon', target: 1, xp: 20, filter: { beforeHour: 12 } },
-  { id: 'd_big', period: 'day', title: 'Finish a large task', target: 1, xp: 40, filter: { efforts: ['L', 'XL'] } },
+  { id: 'd_big', period: 'day', title: 'Finish a hard task', target: 1, xp: 40, filter: { difficulties: ['hard', 'epic'] } },
   { id: 'd_ontime2', period: 'day', title: 'Complete 2 tasks before they are due', target: 2, xp: 30, filter: { onTime: true } },
   { id: 'w_any20', period: 'week', title: 'Complete 20 tasks this week', target: 20, xp: 150, filter: {} },
   { id: 'w_high8', period: 'week', title: 'Finish 8 high-priority tasks this week', target: 8, xp: 150, filter: { priority: 'high' } },
@@ -136,7 +164,8 @@ export type AchievementMetric =
   | { type: 'tagged_completed'; tag: string }
   | { type: 'completed_before_hour'; hour: number }
   | { type: 'longest_streak' }
-  | { type: 'inbox_zero'; minCompleted: number };
+  | { type: 'inbox_zero'; minCompleted: number }
+  | { type: 'max_skill_level' };
 
 export interface AchievementDefinition {
   id: string;
@@ -155,5 +184,6 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
   { id: 'streak_7', name: 'On a Roll', description: 'Reach a 7-day streak', metric: { type: 'longest_streak' }, target: 7, xp: 75 },
   { id: 'streak_30', name: 'Marathon', description: 'Reach a 30-day streak', metric: { type: 'longest_streak' }, target: 30, xp: 300 },
   { id: 'inbox_zero', name: 'Inbox Zero', description: 'Clear every open task in your household (after your first 5)', metric: { type: 'inbox_zero', minCompleted: 5 }, target: 1, xp: 50 },
+  { id: 'skill_adept', name: 'Specialist', description: 'Reach Adept (level 5) in any skill', metric: { type: 'max_skill_level' }, target: 5, xp: 100 },
   { id: 'chore_champion', name: 'Chore Champion', description: 'Complete 25 tasks tagged #chores', metric: { type: 'tagged_completed', tag: 'chores' }, target: 25, xp: 150 },
 ];

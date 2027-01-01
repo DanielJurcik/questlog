@@ -9,3 +9,4 @@ __pycache__/
 *.pyc
 backend/build/
 backend/dist/
+ha-app/rootfs/

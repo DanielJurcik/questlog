@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client.ts';
 import type {
   ApiToken,
+  Category,
   GameEvent,
   HouseholdSummary,
   List,
@@ -27,6 +28,7 @@ export const keys = {
   rewards: ['rewards'],
   redemptions: ['redemptions'],
   tokens: ['tokens'],
+  categories: ['categories'],
 } as const;
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<Me>('/auth/me') });
@@ -40,6 +42,34 @@ export const useHousehold = () =>
 export const useMembers = () => useQuery({ queryKey: keys.members, queryFn: () => api<Member[]>('/household/members') });
 export const useRewards = () => useQuery({ queryKey: keys.rewards, queryFn: () => api<Reward[]>('/rewards') });
 export const useRedemptions = () => useQuery({ queryKey: keys.redemptions, queryFn: () => api<Redemption[]>('/redemptions') });
+
+export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories') });
+
+export function useCategoryActions() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: keys.categories });
+    qc.invalidateQueries({ queryKey: keys.profile });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (body: { name: string; color?: string | null }) => api<Category>('/categories', { method: 'POST', body }),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; name?: string; color?: string | null }) =>
+        api<Category>(`/categories/${id}`, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api<void>(`/categories/${id}`, { method: 'DELETE' }),
+      onSuccess: () => {
+        refresh();
+        qc.invalidateQueries({ queryKey: keys.tasks });
+      },
+    }),
+  };
+}
 
 export const useTokens = () => useQuery({ queryKey: keys.tokens, queryFn: () => api<ApiToken[]>('/tokens') });
 

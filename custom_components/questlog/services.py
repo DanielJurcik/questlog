@@ -23,7 +23,9 @@ ATTR_TITLE = "title"
 ATTR_TASK_ID = "task_id"
 ATTR_DUE = "due"
 ATTR_PRIORITY = "priority"
-ATTR_SIZE = "size"
+ATTR_SIZE = "size"  # old name, still accepted
+ATTR_DIFFICULTY = "difficulty"
+ATTR_CATEGORY = "category"
 ATTR_TAGS = "tags"
 ATTR_NOTES = "notes"
 ATTR_ASSIGNEE = "assignee"
@@ -35,6 +37,9 @@ ATTR_REWARD = "reward"
 
 BASE = {vol.Optional(ATTR_CONFIG_ENTRY): cv.string}
 
+# Tasks used to have a size (S/M/L/XL); it became difficulty.
+SIZE_TO_DIFFICULTY = {"S": "easy", "M": "medium", "L": "hard", "XL": "epic"}
+
 ADD_TASK_SCHEMA = vol.Schema(
     {
         **BASE,
@@ -42,7 +47,9 @@ ADD_TASK_SCHEMA = vol.Schema(
         vol.Optional(ATTR_LIST): cv.string,
         vol.Optional(ATTR_DUE): vol.Any(cv.datetime, cv.date),
         vol.Optional(ATTR_PRIORITY): vol.In(["low", "medium", "high"]),
+        vol.Optional(ATTR_DIFFICULTY): vol.In(["easy", "medium", "hard", "epic"]),
         vol.Optional(ATTR_SIZE): vol.In(["S", "M", "L", "XL"]),
+        vol.Optional(ATTR_CATEGORY): cv.string,
         vol.Optional(ATTR_TAGS): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional(ATTR_NOTES): cv.string,
         vol.Optional(ATTR_ASSIGNEE): cv.string,
@@ -128,8 +135,15 @@ def async_setup_services(hass: HomeAssistant) -> None:
             body["dueAt"] = due_to_api(call.data[ATTR_DUE], dt_util.get_default_time_zone())
         if ATTR_PRIORITY in call.data:
             body["priority"] = call.data[ATTR_PRIORITY]
-        if ATTR_SIZE in call.data:
-            body["effort"] = call.data[ATTR_SIZE]
+        if ATTR_DIFFICULTY in call.data:
+            body["difficulty"] = call.data[ATTR_DIFFICULTY]
+        elif ATTR_SIZE in call.data:
+            body["difficulty"] = SIZE_TO_DIFFICULTY[call.data[ATTR_SIZE]]
+        if ATTR_CATEGORY in call.data:
+            category = find_by_title(coordinator.data.categories, call.data[ATTR_CATEGORY], key="name")
+            if category is None:
+                raise _error("category_not_found", category=call.data[ATTR_CATEGORY])
+            body["categoryId"] = category["id"]
         if ATTR_TAGS in call.data:
             body["tags"] = [t.lstrip("#").lower() for t in call.data[ATTR_TAGS]]
         if ATTR_NOTES in call.data:

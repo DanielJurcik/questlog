@@ -18,7 +18,8 @@ The dashboard card is bundled; there is nothing extra to install.
 1. In QuestLog, open **Settings → Home Assistant → Create token**. Use a household admin's account if you
    want Home Assistant to credit tasks and rewards to other members.
 2. In Home Assistant: **Settings → Devices & services → Add integration → QuestLog**.
-3. Enter the server address (for example `http://192.168.1.50:8080`) and paste the token.
+3. Enter the server address and paste the token. If QuestLog runs as the Home Assistant App on the same
+   device, use `http://local-questlog:8080`; otherwise its LAN address, for example `http://192.168.1.50:8080`.
 
 Home Assistant must be able to reach the QuestLog server at that address. If both run on the same machine in
 Docker, use the machine's LAN address rather than `localhost`.
@@ -37,12 +38,12 @@ Docker, use the machine's LAN address rather than `localhost`.
 
 | Entity | |
 |---|---|
-| Level, XP, XP to next level, Coins | The level sensor's attributes carry the full profile, used by the card |
+| Level, XP, XP to next level, Coins | The level sensor's attributes carry the full profile, including `skills` (each category's level and title), used by the card |
 | Streak | Days in a row with at least one completed task |
 | XP this week, Leaderboard rank | Rank is empty if the member opted out of the leaderboard |
 | Tasks due today, Overdue tasks, Tasks completed today | Tasks assigned to that member |
 | Daily goal reached (binary sensor) | On once they've completed a task today |
-| Activity (event) | Fires `task_completed`, `xp_gained`, `level_up`, `streak_updated`, `streak_broken`, `quest_completed`, `achievement_unlocked`, `reward_redeemed`, `reward_approved`, `reward_rejected` with details as attributes |
+| Activity (event) | Fires `task_completed`, `xp_gained`, `level_up`, `skill_level_up`, `streak_updated`, `streak_broken`, `quest_completed`, `achievement_unlocked`, `reward_redeemed`, `reward_approved`, `reward_rejected` with details as attributes |
 
 Updates arrive live over QuestLog's event stream. If the connection drops, Home Assistant polls every
 30 seconds and replays any events it missed once it reconnects.
@@ -72,7 +73,7 @@ streak reminder, and reward approval requests.
 
 | Action | |
 |---|---|
-| `questlog.add_task` | `title`, optional `list` (name or `todo.` entity), `due`, `priority`, `size`, `tags`, `notes`, `assignee`. Returns the new task's ID. |
+| `questlog.add_task` | `title`, optional `list` (name or `todo.` entity), `due`, `priority`, `difficulty` (easy/medium/hard/epic), `category`, `tags`, `notes`, `assignee`. Returns the new task's ID. |
 | `questlog.complete_task` | `title` (a unique partial match works) or `task_id`, optional `list`, `member` to credit. Returns the XP gained. |
 | `questlog.award_xp` | `member`, `xp`, optional `coins`, `note` |
 | `questlog.redeem_reward` | `reward`, optional `member` |

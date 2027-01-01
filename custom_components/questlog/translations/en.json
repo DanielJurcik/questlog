@@ -34,23 +34,53 @@
   },
   "entity": {
     "sensor": {
-      "level": { "name": "Level" },
-      "xp": { "name": "XP" },
-      "xp_to_next_level": { "name": "XP to next level" },
-      "coins": { "name": "Coins" },
-      "streak": { "name": "Streak" },
-      "week_xp": { "name": "XP this week" },
-      "rank": { "name": "Leaderboard rank" },
-      "due_today": { "name": "Tasks due today" },
-      "overdue": { "name": "Overdue tasks" },
-      "completed_today": { "name": "Tasks completed today" },
-      "open_tasks": { "name": "Open tasks" },
-      "household_due_today": { "name": "Tasks due today" },
-      "household_overdue": { "name": "Overdue tasks" }
+      "level": {
+        "name": "Level"
+      },
+      "xp": {
+        "name": "XP"
+      },
+      "xp_to_next_level": {
+        "name": "XP to next level"
+      },
+      "coins": {
+        "name": "Coins"
+      },
+      "streak": {
+        "name": "Streak"
+      },
+      "week_xp": {
+        "name": "XP this week"
+      },
+      "rank": {
+        "name": "Leaderboard rank"
+      },
+      "due_today": {
+        "name": "Tasks due today"
+      },
+      "overdue": {
+        "name": "Overdue tasks"
+      },
+      "completed_today": {
+        "name": "Tasks completed today"
+      },
+      "open_tasks": {
+        "name": "Open tasks"
+      },
+      "household_due_today": {
+        "name": "Tasks due today"
+      },
+      "household_overdue": {
+        "name": "Overdue tasks"
+      }
     },
     "binary_sensor": {
-      "overdue_tasks": { "name": "Overdue tasks" },
-      "daily_goal": { "name": "Daily goal reached" }
+      "overdue_tasks": {
+        "name": "Overdue tasks"
+      },
+      "daily_goal": {
+        "name": "Daily goal reached"
+      }
     },
     "event": {
       "activity": {
@@ -67,7 +97,8 @@
               "achievement_unlocked": "Badge earned",
               "reward_redeemed": "Reward redeemed",
               "reward_approved": "Reward approved",
-              "reward_rejected": "Reward declined"
+              "reward_rejected": "Reward declined",
+              "skill_level_up": "Skill level up"
             }
           }
         }
@@ -75,21 +106,49 @@
     }
   },
   "exceptions": {
-    "task_not_found": { "message": "No open task matches \"{uid}\"." },
-    "member_not_found": { "message": "No household member matches \"{member}\". Use their name as shown in QuestLog." },
-    "list_not_found": { "message": "No list matches \"{list}\"." },
-    "reward_not_found": { "message": "No reward matches \"{reward}\"." },
-    "not_enough_coins": { "message": "Not enough coins for \"{reward}\"." },
-    "not_admin": { "message": "Acting for another member needs an API token from a household admin." },
-    "no_entry": { "message": "QuestLog isn't set up or isn't loaded." },
-    "multiple_entries": { "message": "More than one QuestLog household is set up. Choose one with config_entry_id." }
+    "task_not_found": {
+      "message": "No open task matches \"{uid}\"."
+    },
+    "member_not_found": {
+      "message": "No household member matches \"{member}\". Use their name as shown in QuestLog."
+    },
+    "list_not_found": {
+      "message": "No list matches \"{list}\"."
+    },
+    "reward_not_found": {
+      "message": "No reward matches \"{reward}\"."
+    },
+    "not_enough_coins": {
+      "message": "Not enough coins for \"{reward}\"."
+    },
+    "not_admin": {
+      "message": "Acting for another member needs an API token from a household admin."
+    },
+    "no_entry": {
+      "message": "QuestLog isn't set up or isn't loaded."
+    },
+    "multiple_entries": {
+      "message": "More than one QuestLog household is set up. Choose one with config_entry_id."
+    },
+    "category_not_found": {
+      "message": "No category matches \"{category}\"."
+    }
   },
   "selector": {
     "priority": {
-      "options": { "low": "Low", "medium": "Medium", "high": "High" }
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
     },
-    "size": {
-      "options": { "S": "Small", "M": "Medium", "L": "Large", "XL": "Extra large" }
+    "difficulty": {
+      "options": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard",
+        "epic": "Epic"
+      }
     }
   },
   "services": {
@@ -97,46 +156,116 @@
       "name": "Add task",
       "description": "Adds a task to a QuestLog list.",
       "fields": {
-        "title": { "name": "Title", "description": "What needs doing." },
-        "list": { "name": "List", "description": "List name or to-do entity. Defaults to the first list." },
-        "due": { "name": "Due", "description": "When it's due. A date without a time means by the end of that day." },
-        "priority": { "name": "Priority", "description": "Higher priority earns more XP." },
-        "size": { "name": "Size", "description": "Bigger tasks earn more XP." },
-        "tags": { "name": "Tags", "description": "For example chores. Tagged chores count toward chore quests." },
-        "notes": { "name": "Notes", "description": "Extra details." },
-        "assignee": { "name": "Assign to", "description": "Household member's name." },
-        "config_entry_id": { "name": "Household", "description": "Only needed with more than one QuestLog household." }
+        "title": {
+          "name": "Title",
+          "description": "What needs doing."
+        },
+        "list": {
+          "name": "List",
+          "description": "List name or to-do entity. Defaults to the first list."
+        },
+        "due": {
+          "name": "Due",
+          "description": "When it's due. A date without a time means by the end of that day."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Higher priority earns more XP."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "For example chores. Tagged chores count toward chore quests."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Extra details."
+        },
+        "assignee": {
+          "name": "Assign to",
+          "description": "Household member's name."
+        },
+        "config_entry_id": {
+          "name": "Household",
+          "description": "Only needed with more than one QuestLog household."
+        },
+        "difficulty": {
+          "name": "Difficulty",
+          "description": "Harder tasks earn more XP: easy 10, medium 25, hard 50, epic 100 (before priority)."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Category (skill) name. Its skill gets the task's XP too."
+        }
       }
     },
     "complete_task": {
       "name": "Complete task",
       "description": "Marks a task done and awards its XP.",
       "fields": {
-        "title": { "name": "Title", "description": "Task title. A unique partial match works too." },
-        "task_id": { "name": "Task ID", "description": "Use instead of the title when you have it." },
-        "list": { "name": "List", "description": "Only look in this list." },
-        "member": { "name": "Credit to", "description": "Member who gets the XP. Needs an admin token. Defaults to the token's owner." },
-        "config_entry_id": { "name": "Household", "description": "Only needed with more than one QuestLog household." }
+        "title": {
+          "name": "Title",
+          "description": "Task title. A unique partial match works too."
+        },
+        "task_id": {
+          "name": "Task ID",
+          "description": "Use instead of the title when you have it."
+        },
+        "list": {
+          "name": "List",
+          "description": "Only look in this list."
+        },
+        "member": {
+          "name": "Credit to",
+          "description": "Member who gets the XP. Needs an admin token. Defaults to the token's owner."
+        },
+        "config_entry_id": {
+          "name": "Household",
+          "description": "Only needed with more than one QuestLog household."
+        }
       }
     },
     "award_xp": {
       "name": "Award XP",
       "description": "Gives a member bonus XP and coins (negative values take them away). Needs an admin token.",
       "fields": {
-        "member": { "name": "Member", "description": "Household member's name." },
-        "xp": { "name": "XP", "description": "XP to add." },
-        "coins": { "name": "Coins", "description": "Coins to add." },
-        "note": { "name": "Note", "description": "Why, shown in the history." },
-        "config_entry_id": { "name": "Household", "description": "Only needed with more than one QuestLog household." }
+        "member": {
+          "name": "Member",
+          "description": "Household member's name."
+        },
+        "xp": {
+          "name": "XP",
+          "description": "XP to add."
+        },
+        "coins": {
+          "name": "Coins",
+          "description": "Coins to add."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Why, shown in the history."
+        },
+        "config_entry_id": {
+          "name": "Household",
+          "description": "Only needed with more than one QuestLog household."
+        }
       }
     },
     "redeem_reward": {
       "name": "Redeem reward",
       "description": "Spends coins on a reward from the household shop.",
       "fields": {
-        "reward": { "name": "Reward", "description": "Reward title." },
-        "member": { "name": "For", "description": "Member who spends the coins. Needs an admin token. Defaults to the token's owner." },
-        "config_entry_id": { "name": "Household", "description": "Only needed with more than one QuestLog household." }
+        "reward": {
+          "name": "Reward",
+          "description": "Reward title."
+        },
+        "member": {
+          "name": "For",
+          "description": "Member who spends the coins. Needs an admin token. Defaults to the token's owner."
+        },
+        "config_entry_id": {
+          "name": "Household",
+          "description": "Only needed with more than one QuestLog household."
+        }
       }
     }
   }

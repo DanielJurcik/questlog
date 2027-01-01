@@ -59,6 +59,12 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
           case 'achievement_unlocked':
             if (mine) toast(`Badge earned: ${p.name}`, `${p.description}. +${p.xp} XP`);
             break;
+          case 'skill_level_up': {
+            if (!mine) break;
+            const newTitle = p.previousTitle !== p.title;
+            toast(`${p.category} is now level ${p.to}`, newTitle ? `New title: ${p.title}` : `${p.title}. Keep going.`);
+            break;
+          }
           case 'quest_completed':
             if (mine) toast(`Quest complete: ${p.title}`, `+${p.xp} XP`);
             break;

@@ -33,7 +33,7 @@ test('completing a task awards XP, coins, streak and the first achievement', asy
   const app = await testApp();
   const { headers } = await registerUser(app);
 
-  const done = await createAndComplete(app, headers, { title: 'Report', effort: 'M', priority: 'high' });
+  const done = await createAndComplete(app, headers, { title: 'Report', difficulty: 'medium', priority: 'high' });
   const types = done.events.map((e) => e.type);
   for (const t of ['task_completed', 'streak_updated', 'achievement_unlocked', 'xp_gained']) assert.ok(types.includes(t), `has ${t}`);
 
@@ -63,7 +63,7 @@ test('un-completing and completing again does not pay out twice', async () => {
 test('crossing a threshold emits level_up', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
-  const done = await createAndComplete(app, headers, { title: 'Move house', effort: 'XL', priority: 'high' });
+  const done = await createAndComplete(app, headers, { title: 'Move house', difficulty: 'epic', priority: 'high' });
   const levelUp = done.events.find((e) => e.type === 'level_up');
   assert.deepEqual(levelUp?.payload, { from: 1, to: 2 });
   await app.close();
@@ -73,7 +73,7 @@ test('quests progress when a matching task is completed', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
   // Matches every quest filter except "before noon", which depends on the clock.
-  await createAndComplete(app, headers, { title: 'Clean garage', effort: 'L', priority: 'high', tags: ['chores'], dueAt: futureDue });
+  await createAndComplete(app, headers, { title: 'Clean garage', difficulty: 'hard', priority: 'high', tags: ['chores'], dueAt: futureDue });
 
   const quests = (await me(app, headers)).quests as { title: string; progress: number; period: string }[];
   for (const q of quests.filter((q) => q.title !== 'Complete a task before noon')) {
@@ -96,7 +96,7 @@ test('rewards: approval flow, coin deduction and refund on rejection', async () 
   const tooPoor = await app.inject({ method: 'POST', url: `/api/rewards/${reward.id}/redeem`, headers: kid.headers });
   assert.equal(tooPoor.statusCode, 400);
 
-  await createAndComplete(app, kid.headers, { title: 'Tidy room', effort: 'M' });
+  await createAndComplete(app, kid.headers, { title: 'Tidy room', difficulty: 'medium' });
   const coinsBefore = (await me(app, kid.headers)).coins;
   assert.ok(coinsBefore >= 3);
 
@@ -131,7 +131,7 @@ test('household leaderboard ranks opted-in members and counts help', async () =>
   const { parent, kid } = await family(app);
 
   // Parent creates the chore, kid does it: counts as helping.
-  const chore = (await app.inject({ method: 'POST', url: '/api/tasks', headers: parent.headers, payload: { title: 'Feed the cat', effort: 'M' } })).json();
+  const chore = (await app.inject({ method: 'POST', url: '/api/tasks', headers: parent.headers, payload: { title: 'Feed the cat', difficulty: 'medium' } })).json();
   await app.inject({ method: 'POST', url: `/api/tasks/${chore.id}/complete`, headers: kid.headers });
 
   let board = (await app.inject({ url: '/api/gamification/household', headers: parent.headers })).json();

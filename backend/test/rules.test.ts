@@ -4,15 +4,15 @@ import { advanceStreak, effectiveStreak, emptyStreak, levelFor, levelProgress, t
 import { dayDiff, isoWeekKey, localDay, localHour } from '../src/gamification/time.ts';
 import { questMatches } from '../src/gamification/engine.ts';
 
-test('task XP scales with effort, priority and on-time bonus', () => {
-  assert.deepEqual(taskXp({ effort: 'S', priority: 'medium', due_at: null }, '2026-12-30T10:00:00Z'), { xp: 15, coins: 2, onTime: false });
-  assert.deepEqual(taskXp({ effort: 'XL', priority: 'high', due_at: '2026-12-31T00:00:00Z' }, '2026-12-30T10:00:00Z'), {
+test('task XP scales with difficulty, priority and on-time bonus', () => {
+  assert.deepEqual(taskXp({ difficulty: 'easy', priority: 'medium', due_at: null }, '2026-12-30T10:00:00Z'), { xp: 15, coins: 2, onTime: false });
+  assert.deepEqual(taskXp({ difficulty: 'epic', priority: 'high', due_at: '2026-12-31T00:00:00Z' }, '2026-12-30T10:00:00Z'), {
     xp: 240,
     coins: 24,
     onTime: true,
   });
-  assert.equal(taskXp({ effort: 'S', priority: 'low', due_at: '2026-12-29T00:00:00Z' }, '2026-12-30T10:00:00Z').xp, 10, 'late: no bonus');
-  assert.equal(taskXp({ effort: 'S', priority: 'low', due_at: '2026-12-30T11:00:00+01:00' }, '2026-12-30T10:00:00Z').onTime, true, 'offsets');
+  assert.equal(taskXp({ difficulty: 'easy', priority: 'low', due_at: '2026-12-29T00:00:00Z' }, '2026-12-30T10:00:00Z').xp, 10, 'late: no bonus');
+  assert.equal(taskXp({ difficulty: 'easy', priority: 'low', due_at: '2026-12-30T11:00:00+01:00' }, '2026-12-30T10:00:00Z').onTime, true, 'offsets');
 });
 
 test('level curve', () => {
@@ -88,12 +88,12 @@ test('time helpers respect the timezone', () => {
 });
 
 test('quest filters', () => {
-  const task = { priority: 'high' as const, effort: 'L' as const, due_at: '2026-12-30T12:00:00Z', tags: ['chores'] };
+  const task = { priority: 'high' as const, difficulty: 'hard' as const, due_at: '2026-12-30T12:00:00Z', tags: ['chores'] };
   const at = '2026-12-30T08:00:00Z';
   assert.equal(questMatches({}, task, at, 'UTC'), true);
   assert.equal(questMatches({ priority: 'high' }, task, at, 'UTC'), true);
   assert.equal(questMatches({ priority: 'low' }, task, at, 'UTC'), false);
-  assert.equal(questMatches({ efforts: ['L', 'XL'] }, task, at, 'UTC'), true);
+  assert.equal(questMatches({ difficulties: ['hard', 'epic'] }, task, at, 'UTC'), true);
   assert.equal(questMatches({ tag: 'chores' }, task, at, 'UTC'), true);
   assert.equal(questMatches({ tag: 'work' }, task, at, 'UTC'), false);
   assert.equal(questMatches({ onTime: true }, task, at, 'UTC'), true);

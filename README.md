@@ -12,7 +12,8 @@ The full product spec is in [docs/PROMPT.md](docs/PROMPT.md).
 | 2 | Gamification engine: XP, levels, streaks, achievements, quests, rewards | ✅ done |
 | 3 | Web app (mobile-first PWA) | ✅ core done (offline edits + web push still to do) |
 | 4 | Home Assistant integration + Lovelace card | ✅ done (not yet run inside a real Home Assistant) |
-| 5 | Polish, Home Assistant add-on | |
+| 5 | Home Assistant App (runs QuestLog on the Home Assistant device) | ✅ done |
+| 5b | Polish: recurring tasks, invites, onboarding | |
 | 6 | iOS app via Capacitor (optional) | |
 
 ## Layout
@@ -34,6 +35,8 @@ web/              React + Vite + Tailwind PWA (iPhone-first, Capacitor-ready)
   src/platform/   storage / haptics seam (swap for Capacitor plugins later)
   src/realtime.ts live updates over the event stream
 custom_components/questlog/   Home Assistant integration (HACS-ready), bundled dashboard card
+ha-app/           Home Assistant App: runs the QuestLog server on the Home Assistant device
+repository.yaml   lets this repo be added as a Home Assistant app repository (once public)
 home-assistant/   integration docs, card source, examples, tests — see home-assistant/README.md
 docs/PROMPT.md    product spec
 ```
@@ -74,6 +77,21 @@ API docs: `GET /api/openapi.json` (OpenAPI 3, generated from the route schemas).
 - Swipe a task right to complete it, left for details (touch screens).
 - Live updates: every open device refreshes when anyone in the household changes something.
 
+## Self-hosting on Home Assistant (recommended)
+
+QuestLog runs as a Home Assistant App on the same device (for example a Raspberry Pi), opens from the
+sidebar, and is included in Home Assistant backups.
+
+```bash
+npm run build:ha-app     # packs the server bundle and web app into ha-app/rootfs/app
+```
+
+Copy the whole `ha-app` folder to `/local_apps/questlog` on Home Assistant (the local apps folder; in the
+Terminal & SSH app it's `/local_apps`), then **Settings → Apps → App store → ⋮ → Check for updates →
+Local apps → QuestLog → Install**. After copying an update with the same version number, use **Rebuild**.
+See [ha-app/DOCS.md](ha-app/DOCS.md) for first start, phone access and connecting the integration
+(server address `http://local-questlog:8080`).
+
 ## Self-hosting (Docker)
 
 ```bash
@@ -102,6 +120,7 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 | GET/PATCH/DELETE | `/tasks/:id` | |
 | POST | `/tasks/:id/complete`, `/tasks/:id/uncomplete` | complete is idempotent; response includes gamification `events` |
 | PATCH | `/auth/me` | update name / timezone |
+| GET/POST | `/categories`, PATCH/DELETE `/categories/:id` | task categories (skills); children can't change them |
 | GET/POST | `/household/members` | list members / add an existing user (admin) |
 | GET | `/gamification/me` | XP, level, coins, streak, quests, achievements, settings |
 | GET | `/gamification/household` | per-member stats + weekly leaderboard |
@@ -119,13 +138,14 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 
 Tuning lives in [backend/src/gamification/rules.ts](backend/src/gamification/rules.ts).
 
-- **XP** = effort (S 10, M 25, L 50, XL 100) × priority (low 1, medium 1.5, high 2), +20% if completed before its due time. **Coins** = XP / 10, rounded up.
+- **XP** = difficulty (easy 10, medium 25, hard 50, epic 100) × priority (low 1, medium 1.5, high 2), +20% if completed before its due time. **Coins** = XP / 10, rounded up.
+- **Skills**: households create categories (Cooking, Fitness, …). A task's XP also counts toward its category's skill, which has its own gentler level curve (`50 × (n−1)^1.4`) and titles: Novice, Apprentice (3), Adept (5), Expert (8), Master (12).
 - A task pays out **once, ever**: un-completing and re-completing gives nothing (enforced by a unique index on the ledger).
 - **Levels**: level *n* needs `100 × (n−1)^1.5` total XP (100, 283, 520, 800, …).
 - **Streaks**: complete ≥1 task per local day. Earn a **freeze** every 7 days (max 3); each freeze covers one missed day.
 - **Quests**: 3 daily + 1 weekly, picked per user per period, generated on first use.
-- **Achievements**: 8 to start (First Steps, Centurion, Early Bird, Marathon, Inbox Zero, Chore Champion, …).
+- **Achievements**: 9 to start (First Steps, Centurion, Early Bird, Marathon, Inbox Zero, Chore Champion, Specialist, …).
 - XP, coins and achievements are **per household**; the reward shop spends that household's coins.
 - **Focus mode** hides all gamification feedback; XP still accrues silently.
 
-Every change is stored as a domain event (`task_completed`, `xp_gained`, `level_up`, `streak_updated`, `streak_broken`, `quest_completed`, `achievement_unlocked`, `reward_redeemed`, `reward_approved`, `reward_rejected`).
+Every change is stored as a domain event (`task_completed`, `xp_gained`, `level_up`, `skill_level_up`, `streak_updated`, `streak_broken`, `quest_completed`, `achievement_unlocked`, `reward_redeemed`, `reward_approved`, `reward_rejected`).

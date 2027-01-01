@@ -4,16 +4,17 @@ import { publish } from '../events.ts';
 import { gamificationEnabled, onTaskCompleted, type GameEvent } from '../gamification/engine.ts';
 
 type Priority = 'low' | 'medium' | 'high';
-type Effort = 'S' | 'M' | 'L' | 'XL';
+type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
 
 interface TaskRow {
   id: string;
   list_id: string;
+  category_id: string | null;
   title: string;
   notes: string;
   due_at: string | null;
   priority: Priority;
-  effort: Effort;
+  difficulty: Difficulty;
   tags: string;
   assignee_id: string | null;
   position: number;
@@ -30,23 +31,25 @@ interface TaskBody {
   notes?: string;
   dueAt?: string | null;
   priority?: Priority;
-  effort?: Effort;
+  difficulty?: Difficulty;
+  categoryId?: string | null;
   tags?: string[];
   assigneeId?: string | null;
   position?: number;
 }
 
-interface TaskQuery { listId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string; completedAfter?: string }
+interface TaskQuery { listId?: string; categoryId?: string; status?: 'open' | 'completed' | 'all'; assigneeId?: string; completedAfter?: string }
 interface IdParams { id: string }
 
 const toTask = (r: TaskRow) => ({
   id: r.id,
   listId: r.list_id,
+  categoryId: r.category_id,
   title: r.title,
   notes: r.notes,
   dueAt: r.due_at,
   priority: r.priority,
-  effort: r.effort,
+  difficulty: r.difficulty,
   tags: JSON.parse(r.tags) as string[],
   assigneeId: r.assignee_id,
   position: r.position,
@@ -59,11 +62,12 @@ const toTask = (r: TaskRow) => ({
 
 const taskBodyProps = {
   listId: { type: 'string' },
+  categoryId: { type: ['string', 'null'] },
   title: { type: 'string', minLength: 1, maxLength: 500 },
   notes: { type: 'string', maxLength: 20000 },
   dueAt: { type: ['string', 'null'], format: 'date-time' },
   priority: { type: 'string', enum: ['low', 'medium', 'high'] },
-  effort: { type: 'string', enum: ['S', 'M', 'L', 'XL'] },
+  difficulty: { type: 'string', enum: ['easy', 'medium', 'hard', 'epic'] },
   tags: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 40 } },
   assigneeId: { type: ['string', 'null'] },
   position: { type: 'integer' },
@@ -74,11 +78,12 @@ const idParams = { type: 'object', properties: { id: { type: 'string' } } } as c
 // API field -> column. Only these can be changed through PATCH.
 const patchableColumns: Record<string, string> = {
   listId: 'list_id',
+  categoryId: 'category_id',
   title: 'title',
   notes: 'notes',
   dueAt: 'due_at',
   priority: 'priority',
-  effort: 'effort',
+  difficulty: 'difficulty',
   tags: 'tags',
   assigneeId: 'assignee_id',
   position: 'position',
@@ -95,6 +100,8 @@ export async function taskRoutes(app: FastifyInstance) {
     db.prepare('SELECT * FROM tasks WHERE id = ? AND household_id = ?').get(id, householdId) as TaskRow | undefined;
   const listInHousehold = (listId: string, householdId: string) =>
     !!db.prepare('SELECT 1 FROM lists WHERE id = ? AND household_id = ?').get(listId, householdId);
+  const categoryInHousehold = (categoryId: string, householdId: string) =>
+    !!db.prepare('SELECT 1 FROM categories WHERE id = ? AND household_id = ?').get(categoryId, householdId);
   const memberOfHousehold = (userId: string, householdId: string) =>
     !!db.prepare('SELECT 1 FROM memberships WHERE user_id = ? AND household_id = ?').get(userId, householdId);
 
@@ -107,6 +114,7 @@ export async function taskRoutes(app: FastifyInstance) {
           type: 'object',
           properties: {
             listId: { type: 'string' },
+            categoryId: { type: 'string' },
             status: { type: 'string', enum: ['open', 'completed', 'all'], default: 'open' },
             assigneeId: { type: 'string' },
             completedAfter: { type: 'string', format: 'date-time' },
@@ -119,6 +127,7 @@ export async function taskRoutes(app: FastifyInstance) {
       const values: string[] = [req.householdId];
       if (req.query.listId) { where.push('list_id = ?'); values.push(req.query.listId); }
       if (req.query.assigneeId) { where.push('assignee_id = ?'); values.push(req.query.assigneeId); }
+      if (req.query.categoryId) { where.push('category_id = ?'); values.push(req.query.categoryId); }
       if (req.query.status === 'open') where.push('completed_at IS NULL');
       if (req.query.status === 'completed') where.push('completed_at IS NOT NULL');
       // Open tasks plus anything completed since this time (used by Home Assistant to show recent completions).
@@ -142,6 +151,7 @@ export async function taskRoutes(app: FastifyInstance) {
           | { id: string }
           | undefined)?.id;
       if (!listId || !listInHousehold(listId, req.householdId)) return reply.code(400).send({ error: 'Unknown list' });
+      if (b.categoryId && !categoryInHousehold(b.categoryId, req.householdId)) return reply.code(400).send({ error: 'Unknown category' });
       if (b.assigneeId && !memberOfHousehold(b.assigneeId, req.householdId)) {
         return reply.code(400).send({ error: 'Assignee is not a household member' });
       }
@@ -149,11 +159,11 @@ export async function taskRoutes(app: FastifyInstance) {
       const id = newId();
       const ts = now();
       db.prepare(
-        `INSERT INTO tasks (id, household_id, list_id, title, notes, due_at, priority, effort, tags,
+        `INSERT INTO tasks (id, household_id, list_id, category_id, title, notes, due_at, priority, difficulty, tags,
                             assignee_id, position, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
-        id, req.householdId, listId, b.title, b.notes ?? '', b.dueAt ?? null, b.priority ?? 'medium', b.effort ?? 'S',
+        id, req.householdId, listId, b.categoryId ?? null, b.title, b.notes ?? '', b.dueAt ?? null, b.priority ?? 'medium', b.difficulty ?? 'easy',
         JSON.stringify(b.tags ?? []), b.assigneeId ?? null, b.position ?? 0, req.user.sub, ts, ts,
       );
       return reply.code(201).send(toTask(findTask(id, req.householdId)!));
@@ -174,6 +184,7 @@ export async function taskRoutes(app: FastifyInstance) {
       if (!task) return reply.code(404).send({ error: 'Task not found' });
       const b = req.body;
       if (b.listId && !listInHousehold(b.listId, req.householdId)) return reply.code(400).send({ error: 'Unknown list' });
+      if (b.categoryId && !categoryInHousehold(b.categoryId, req.householdId)) return reply.code(400).send({ error: 'Unknown category' });
       if (b.assigneeId && !memberOfHousehold(b.assigneeId, req.householdId)) {
         return reply.code(400).send({ error: 'Assignee is not a household member' });
       }

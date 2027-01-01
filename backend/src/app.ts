@@ -12,6 +12,7 @@ import { rewardRoutes } from './routes/rewards.ts';
 import { householdRoutes } from './routes/household.ts';
 import { streamRoutes } from './routes/stream.ts';
 import { tokenRoutes } from './routes/tokens.ts';
+import { categoryRoutes } from './routes/categories.ts';
 import { sha256 } from './passwords.ts';
 import { now } from './db.ts';
 import { existsSync } from 'node:fs';
@@ -38,11 +39,16 @@ declare module '@fastify/jwt' {
 }
 
 export async function buildApp(
-  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null; apiDocs?: boolean },
+  config: Pick<Config, 'dbPath' | 'jwtSecret' | 'corsOrigins' | 'logger'> & { webDist?: string | null; apiDocs?: boolean; logLevel?: string },
 ) {
   const apiDocs = config.apiDocs ?? true;
   // forceCloseConnections: live streams would otherwise keep the server from shutting down.
-  const app = Fastify({ logger: config.logger, forceCloseConnections: true });
+  const logLevel = config.logLevel ?? 'info';
+  const app = Fastify({
+    // Request lines are logged at "info", so a "warn" level also keeps them out of the log.
+    logger: config.logger ? { level: logLevel } : false,
+    forceCloseConnections: true,
+  });
   const db = openDb(config.dbPath);
 
   app.decorate('db', db);
@@ -116,6 +122,7 @@ export async function buildApp(
       await api.register(rewardRoutes);
       await api.register(streamRoutes);
       await api.register(tokenRoutes, { prefix: '/tokens' });
+      await api.register(categoryRoutes, { prefix: '/categories' });
     },
     { prefix: '/api' },
   );

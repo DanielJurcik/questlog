@@ -20,15 +20,19 @@ add_task:
             - low
             - medium
             - high
-    size:
+    difficulty:
       selector:
         select:
-          translation_key: size
+          translation_key: difficulty
           options:
-            - S
-            - M
-            - L
-            - XL
+            - easy
+            - medium
+            - hard
+            - epic
+    category:
+      example: Cleaning
+      selector:
+        text:
     tags:
       example: chores
       selector:

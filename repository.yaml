@@ -1,0 +1,4 @@
+# Lets this repository be added to Home Assistant as an app repository (once it is public).
+name: QuestLog
+url: https://github.com/DanielJurcik/questlog
+maintainer: Daniel Jurcik

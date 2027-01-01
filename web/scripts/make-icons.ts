@@ -71,8 +71,13 @@ function png(size: number): Buffer {
   ]);
 }
 
-const out = new URL('../public/', import.meta.url);
-for (const [name, size] of [['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]] as const) {
-  writeFileSync(new URL(name, out), png(size));
-  console.log(`wrote ${name}`);
+const outputs = [
+  ['../public/apple-touch-icon.png', 180],
+  ['../public/icon-192.png', 192],
+  ['../public/icon-512.png', 512],
+  ['../../ha-app/icon.png', 128], // Home Assistant app store icon
+] as const;
+for (const [path, size] of outputs) {
+  writeFileSync(new URL(path, import.meta.url), png(size));
+  console.log(`wrote ${path}`);
 }

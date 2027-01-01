@@ -569,7 +569,12 @@ var de = H`<path d="M12 2.5c.6 3.2 4.8 5.6 4.8 10.4A4.8 4.8 0 0 1 12 17.7a4.8 4.
 				streak: Number(t.streak) || 0,
 				weekXp: Number(t.week_xp) || 0,
 				rank: t.rank === null || t.rank === void 0 ? null : Number(t.rank),
-				doneToday: Number(t.completed_today) || 0
+				doneToday: Number(t.completed_today) || 0,
+				topSkill: function(e) {
+					if (!Array.isArray(e) || e.length === 0) return null;
+					let t = e[0];
+					return t.name ? `${t.name} level ${t.level ?? 1}` : null;
+				}(e.attributes.skills)
 			};
 		}).sort((e, t) => (e.rank ?? 99) - (t.rank ?? 99) || t.weekXp - e.weekXp);
 	}
@@ -633,7 +638,9 @@ var de = H`<path d="M12 2.5c.6 3.2 4.8 5.6 4.8 10.4A4.8 4.8 0 0 1 12 17.7a4.8 4.
     `}
   </svg>`;
 		}(e.level, e.progress, 40)}
-                  <span class="name">${e.name}${e.doneToday > 0 ? V`<span class="done">${e.doneToday} done today</span>` : W}</span>
+                  <span class="name"
+                    >${e.name}${e.topSkill ? V`<span class="done">${e.topSkill}</span>` : W}${e.doneToday > 0 ? V`<span class="done">${e.doneToday} done today</span>` : W}</span
+                  >
                   ${e.streak > 0 ? V`<span class="streak"><svg viewBox="0 0 24 24" width="16" height="16">${de}</svg>${e.streak}</span>` : W}
                   <span class="xp">${e.weekXp} XP</span>
                 </button>

@@ -153,6 +153,20 @@ export function addSampleHabits(db: DatabaseSync, householdId: string, userId: s
       db.prepare('INSERT OR IGNORE INTO habit_checkins (habit_id, day, created_at) VALUES (?, ?, ?)').run(id, day, now());
     }
   });
+
+  // A bad habit with two slips: a week ago and three weeks ago. Sample slips cost nothing.
+  const bad = 'Scroll my phone in bed';
+  if (!have.has(bad)) {
+    const id = newId();
+    const started = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    db.prepare('INSERT INTO habits (id, household_id, user_id, title, kind, penalty, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, 7, ?, ?)')
+      .run(id, householdId, userId, bad, 'bad', 15, position, started);
+    for (const back of [7, 21]) {
+      const [y, m, d] = today.split('-').map(Number);
+      const day = new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10);
+      db.prepare('INSERT INTO habit_checkins (habit_id, day, created_at) VALUES (?, ?, ?)').run(id, day, now());
+    }
+  }
 }
 
 /**

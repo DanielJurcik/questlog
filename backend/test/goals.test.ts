@@ -96,7 +96,8 @@ test('sample data fills a household and delete-all empties it', async () => {
   assert.ok(tasks.some((t: { subtasks: { total: number } }) => t.subtasks.total >= 3), 'includes goals with steps');
   assert.ok((await app.inject({ url: '/api/categories', headers })).json().length >= 6);
   const habits = (await app.inject({ url: '/api/habits', headers })).json();
-  assert.equal(habits.length, 3);
+  assert.equal(habits.length, 4);
+  assert.ok(habits.some((h: { kind: string }) => h.kind === 'bad'), 'includes a bad habit');
   assert.ok(habits.some((h: { streak: { best: number } }) => h.streak.best > 1), 'sample habits come with some history');
 
   await app.inject({ method: 'POST', url: `/api/tasks/${tasks[0].id}/complete`, headers });

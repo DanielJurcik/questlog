@@ -5,6 +5,8 @@ import type {
   Category,
   GameEvent,
   Habit,
+  HabitKind,
+  Severity,
   HistoryEntry,
   HouseholdSummary,
   List,
@@ -216,11 +218,12 @@ export function useHabitActions() {
   };
   return {
     create: useMutation({
-      mutationFn: (body: { title: string; targetPerWeek: number; categoryId: string | null }) => api<Habit>('/habits', { method: 'POST', body }),
+      mutationFn: (body: { title: string; kind: HabitKind; severity?: Severity; targetPerWeek: number; categoryId: string | null }) =>
+        api<Habit>('/habits', { method: 'POST', body }),
       onSuccess: refresh,
     }),
     update: useMutation({
-      mutationFn: ({ id, ...body }: { id: string; title?: string; targetPerWeek?: number; categoryId?: string | null }) =>
+      mutationFn: ({ id, ...body }: { id: string; title?: string; severity?: Severity; targetPerWeek?: number; categoryId?: string | null }) =>
         api<Habit>(`/habits/${id}`, { method: 'PATCH', body }),
       onSuccess: refresh,
     }),

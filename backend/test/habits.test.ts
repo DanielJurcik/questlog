@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, habitStreaks } from '../src/gamification/habits.ts';
+import { addDays, cleanStreaks, habitStreaks } from '../src/gamification/habits.ts';
 import { registerUser, testApp } from './helpers.ts';
 
 test('every-day streak counts days in a row, and today in progress does not break it', () => {
@@ -29,7 +29,7 @@ test('addDays crosses months and years', () => {
   assert.equal(addDays('2027-03-01', -1), '2027-02-28');
 });
 
-test('checking in pays XP once a day, feeds the skill, and unchecking takes it back', async () => {
+test('checking in pays XP once a day, levels the habit up on its own, and unchecking takes it back', async () => {
   const app = await testApp();
   const { headers } = await registerUser(app);
   const cat = (await app.inject({ method: 'POST', url: '/api/categories', headers, payload: { name: 'Fitness' } })).json();
@@ -46,7 +46,8 @@ test('checking in pays XP once a day, feeds the skill, and unchecking takes it b
 
   let me = (await app.inject({ url: '/api/gamification/me', headers })).json();
   assert.equal(me.xp, 10);
-  assert.equal(me.skills.find((s: { categoryId: string }) => s.categoryId === cat.id).xp, 10);
+  assert.equal(me.skills.find((s: { categoryId: string }) => s.categoryId === cat.id).xp, 0, 'habits have their own level, not the category skill');
+  assert.deepEqual(checked.level, { level: 1, title: 'Novice', xpIntoLevel: 10, xpForNextLevel: 50 });
 
   const yesterday = addDays(checked.today, -1);
   assert.equal((await app.inject({ method: 'POST', url: `/api/habits/${habit.id}/checkins`, headers, payload: { day: yesterday } })).json().streak.current, 2);
@@ -73,5 +74,41 @@ test('habits are personal', async () => {
   const habit = (await app.inject({ method: 'POST', url: '/api/habits', headers: dana.headers, payload: { title: 'Run', targetPerWeek: 3 } })).json();
   assert.equal((await app.inject({ url: '/api/habits', headers: miloHeaders })).json().length, 0);
   assert.equal((await app.inject({ method: 'POST', url: `/api/habits/${habit.id}/checkins`, headers: miloHeaders })).statusCode, 404);
+  await app.close();
+});
+
+test('clean streak counts days since the last slip', () => {
+  assert.deepEqual(cleanStreaks([], '2027-01-01', '2027-01-10'), { current: 9, best: 9 });
+  assert.deepEqual(cleanStreaks(['2027-01-05'], '2027-01-01', '2027-01-10'), { current: 5, best: 5 });
+  assert.deepEqual(cleanStreaks(['2027-01-03', '2027-01-09'], '2027-01-01', '2027-01-10'), { current: 1, best: 5 });
+  assert.equal(cleanStreaks(['2027-01-10'], '2027-01-01', '2027-01-10').current, 0, 'slipped today');
+});
+
+test('a bad habit slip costs XP and coins, never below zero, and undo refunds it', async () => {
+  const app = await testApp();
+  const { headers } = await registerUser(app);
+  const good = (await app.inject({ method: 'POST', url: '/api/habits', headers, payload: { title: 'Walk' } })).json();
+  const bad = (await app.inject({ method: 'POST', url: '/api/habits', headers, payload: { title: 'Doomscroll', kind: 'bad', severity: 'small' } })).json();
+  assert.deepEqual(bad.penalty, { xp: 5, coins: 1, severity: 'small' });
+  assert.equal(bad.level, null);
+
+  const yesterday = addDays(bad.today, -1);
+  await app.inject({ method: 'POST', url: `/api/habits/${good.id}/checkins`, headers });
+  await app.inject({ method: 'POST', url: `/api/habits/${good.id}/checkins`, headers, payload: { day: yesterday } });
+  const me = async () => (await app.inject({ url: '/api/gamification/me', headers })).json() as { xp: number; coins: number };
+  assert.deepEqual([(await me()).xp, (await me()).coins], [20, 2]);
+
+  const slipped = (await app.inject({ method: 'POST', url: `/api/habits/${bad.id}/checkins`, headers })).json();
+  assert.equal(slipped.events[0].payload.xp, -5);
+  assert.equal(slipped.streak.current, 0);
+  assert.deepEqual([(await me()).xp, (await me()).coins], [15, 1]);
+
+  await app.inject({ method: 'PATCH', url: `/api/habits/${bad.id}`, headers, payload: { severity: 'large' } });
+  await app.inject({ method: 'POST', url: `/api/habits/${bad.id}/checkins`, headers, payload: { day: yesterday } });
+  assert.deepEqual([(await me()).xp, (await me()).coins], [0, 0], 'a large slip (30 XP) stops at zero');
+
+  await app.inject({ method: 'DELETE', url: `/api/habits/${bad.id}/checkins/${yesterday}`, headers });
+  await app.inject({ method: 'DELETE', url: `/api/habits/${bad.id}/checkins/${bad.today}`, headers });
+  assert.deepEqual([(await me()).xp, (await me()).coins], [20, 2], 'undoing slips refunds exactly what they took');
   await app.close();
 });

@@ -87,3 +87,15 @@ export const Repeat = (p: P) => (
     <path d="M4.5 11V9.5A3.5 3.5 0 0 1 8 6h11m0 0-3-3m3 3-3 3M19.5 13v1.5A3.5 3.5 0 0 1 16 18H5m0 0 3 3m-3-3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+export const Minus = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M6 12h12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+);
+
+export const Leaf = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14Zm0 0 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);

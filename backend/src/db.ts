@@ -218,7 +218,8 @@ const migrations: string[] = [
   ALTER TABLE tasks ADD COLUMN parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE;
   CREATE INDEX tasks_by_parent ON tasks(parent_id);
   `,
-  // 6: habits. Each member has their own; a check-in is one habit done on one local day.
+  // 6: habits. Each member has their own. A good habit's check-in is one day it was done (pays XP);
+  // a bad habit's check-in is one day it slipped (costs XP and coins).
   `
   CREATE TABLE habits (
     id              TEXT PRIMARY KEY,
@@ -226,6 +227,8 @@ const migrations: string[] = [
     user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     category_id     TEXT REFERENCES categories(id) ON DELETE SET NULL,
     title           TEXT NOT NULL,
+    kind            TEXT NOT NULL DEFAULT 'good' CHECK (kind IN ('good', 'bad')),
+    penalty         INTEGER NOT NULL DEFAULT 0 CHECK (penalty >= 0),
     target_per_week INTEGER NOT NULL DEFAULT 7 CHECK (target_per_week BETWEEN 1 AND 7),
     position        INTEGER NOT NULL DEFAULT 0,
     created_at      TEXT NOT NULL

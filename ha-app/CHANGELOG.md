@@ -5,8 +5,10 @@
 - Goals: break something big into steps. Goals show as large colored cards with their progress;
   each step earns XP, and finishing the last step completes the goal for its bonus.
 - Habits: a new Habits tab for things you repeat, every day or a few times a week. Check one off to
-  earn 10 XP and keep its streak going; missed days in the last week can be filled in afterwards.
-  Each habit shows its week and a 12-week history.
+  earn 10 XP and keep its streak going; each habit also has its own level and title. Missed days in
+  the last week can be filled in afterwards. Each habit shows its week and a 12-week history.
+- Bad habits: track something you want to stop. Log a slip when it happens and it costs XP and
+  coins (small, medium or large; never below zero), and the card counts your days clean.
 - Undo: an Undo button appears after completing a task, and the new History view lists everything
   completed, by day, with who did it and the XP earned. Undo takes the XP and coins back.
 - Settings → Household data (admins): add sample data (including habits) to try things out, or remove all data to

@@ -183,9 +183,17 @@ export interface HistoryEntry extends Task {
 }
 
 /** One of the signed-in member's habits. Days are 'YYYY-MM-DD' in their timezone. */
+export type HabitKind = 'good' | 'bad';
+export type Severity = 'small' | 'medium' | 'large';
+
 export interface Habit {
   id: string;
   title: string;
+  /** Good: build it, each check-in earns XP. Bad: break it, each slip costs XP and coins. */
+  kind: HabitKind;
+  penalty: { xp: number; coins: number; severity: Severity } | null;
+  /** Good habits level up on their own. */
+  level: { level: number; title: string; xpIntoLevel: number; xpForNextLevel: number } | null;
   categoryId: string | null;
   /** 7 means every day. */
   targetPerWeek: number;
@@ -193,8 +201,9 @@ export interface Habit {
   createdAt: string;
   today: string;
   doneToday: boolean;
-  /** Check-ins in the last 12 weeks. */
+  /** Check-ins (slips, for a bad habit) in the last 12 weeks. */
   checkins: string[];
   total: number;
+  /** Bad habits: days clean since the last slip. */
   streak: { current: number; best: number; thisWeek: number };
 }

@@ -46,3 +46,20 @@ export function habitStreaks(days: string[], targetPerWeek: number, today: strin
   }
   return { current, best, thisWeek };
 }
+
+/**
+ * A bad habit's streak: days since the last slip (or since the habit was started, if it never slipped).
+ * Best is the longest clean stretch so far.
+ */
+export function cleanStreaks(slips: string[], startDay: string, today: string) {
+  const sorted = [...new Set(slips)].filter((d) => d <= today).sort();
+  const last = sorted.at(-1);
+  const current = last ? dayDiff(last, today) : dayDiff(startDay, today);
+  let best = current;
+  let prev = startDay;
+  for (const d of sorted) {
+    best = Math.max(best, dayDiff(prev, d) - (prev === startDay ? 0 : 1));
+    prev = d;
+  }
+  return { current: Math.max(current, 0), best: Math.max(best, 0) };
+}

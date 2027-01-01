@@ -137,7 +137,7 @@ const findCategory = (db: DatabaseSync, householdId: string, id: string) =>
 function skillXp(db: DatabaseSync, who: Who, categoryId: string): number {
   return (
     db
-      .prepare("SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason IN ('task_completed', 'habit_checkin') AND category_id = ?")
+      .prepare("SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id = ?")
       .get(who.householdId, who.userId, categoryId) as { xp: number }
   ).xp;
 }
@@ -152,7 +152,7 @@ export function skills(db: DatabaseSync, who: Who) {
       db
         .prepare(
           `SELECT category_id, SUM(xp) AS xp FROM xp_ledger
-           WHERE household_id = ? AND user_id = ? AND reason IN ('task_completed', 'habit_checkin') AND category_id IS NOT NULL
+           WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id IS NOT NULL
            GROUP BY category_id`,
         )
         .all(who.householdId, who.userId) as { category_id: string; xp: number }[]
@@ -280,7 +280,7 @@ function metricValue(db: DatabaseSync, who: Who, timeZone: string, m: Achievemen
         .prepare(
           `SELECT COALESCE(MAX(total), 0) AS n FROM (
              SELECT SUM(xp) AS total FROM xp_ledger
-             WHERE household_id = ? AND user_id = ? AND reason IN ('task_completed', 'habit_checkin') AND category_id IS NOT NULL
+             WHERE household_id = ? AND user_id = ? AND reason = 'task_completed' AND category_id IS NOT NULL
              GROUP BY category_id)`,
         )
         .get(h, u) as { n: number };

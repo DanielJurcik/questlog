@@ -112,7 +112,11 @@ export function addSampleData(db: DatabaseSync, householdId: string, userId: str
     count++;
     t.steps?.forEach((s, i) => add(s, id, category, i));
   };
-  TASKS.forEach((t, i) => add(t, null, undefined, i));
+  // Running it twice doesn't duplicate: sample tasks still open are skipped.
+  const open = new Set(
+    (db.prepare('SELECT title FROM tasks WHERE household_id = ? AND parent_id IS NULL AND completed_at IS NULL').all(householdId) as { title: string }[]).map((r) => r.title),
+  );
+  TASKS.forEach((t, i) => !open.has(t.title) && add(t, null, undefined, i));
 
   const haveRewards = new Set(
     (db.prepare('SELECT title FROM rewards WHERE household_id = ? AND archived_at IS NULL').all(householdId) as { title: string }[]).map((r) => r.title),
@@ -125,13 +129,39 @@ export function addSampleData(db: DatabaseSync, householdId: string, userId: str
   return { tasks: count };
 }
 
+const HABITS: [string, number, string][] = [
+  ['Drink 8 glasses of water', 7, 'Fitness'],
+  ['Read for 20 minutes', 5, 'Life admin'],
+  ['Stretch in the morning', 3, 'Fitness'],
+];
+
+/** Example habits for one member, with a few days already checked so streaks show. No XP is paid for them. */
+export function addSampleHabits(db: DatabaseSync, householdId: string, userId: string, today: string): void {
+  const have = new Set((db.prepare('SELECT title FROM habits WHERE household_id = ? AND user_id = ?').all(householdId, userId) as { title: string }[]).map((h) => h.title));
+  let position = have.size;
+  HABITS.forEach(([title, target, category], i) => {
+    if (have.has(title)) return;
+    const id = newId();
+    const categoryId = (db.prepare('SELECT id FROM categories WHERE household_id = ? AND name = ? COLLATE NOCASE').get(householdId, category) as { id: string } | undefined)?.id ?? null;
+    db.prepare('INSERT INTO habits (id, household_id, user_id, category_id, title, target_per_week, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, householdId, userId, categoryId, title, target, position++, now());
+    // A believable past: most recent days done, with a gap or two further back.
+    for (let back = 1; back <= 30; back++) {
+      if ((back * (i + 3)) % (target >= 7 ? 11 : 3) === 0) continue;
+      const [y, m, d] = today.split('-').map(Number);
+      const day = new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10);
+      db.prepare('INSERT OR IGNORE INTO habit_checkins (habit_id, day, created_at) VALUES (?, ?, ?)').run(id, day, now());
+    }
+  });
+}
+
 /**
  * Deletes everything the household has made: tasks, lists, categories, rewards, and everyone's XP, coins,
  * streaks, quests and badges. Accounts, members and API tokens stay, so people stay signed in and Home Assistant
  * keeps working. Leaves one empty list.
  */
 export function deleteAllData(db: DatabaseSync, householdId: string): void {
-  for (const table of ['redemptions', 'rewards', 'tasks', 'lists', 'categories', 'xp_ledger', 'streaks', 'quests', 'user_achievements', 'domain_events']) {
+  for (const table of ['habits', 'redemptions', 'rewards', 'tasks', 'lists', 'categories', 'xp_ledger', 'streaks', 'quests', 'user_achievements', 'domain_events']) {
     db.prepare(`DELETE FROM ${table} WHERE household_id = ?`).run(householdId);
   }
   db.prepare('INSERT INTO lists (id, household_id, name, position, created_at) VALUES (?, ?, ?, 0, ?)').run(newId(), householdId, 'Inbox', now());

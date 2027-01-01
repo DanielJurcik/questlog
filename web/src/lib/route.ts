@@ -4,11 +4,11 @@ import { useSyncExternalStore } from 'react';
 export type Route =
   | { screen: 'tasks'; view: 'today' | 'upcoming' | 'overdue' | 'done' | 'all' }
   | { screen: 'tasks'; view: 'list'; listId: string }
-  | { screen: 'quests' | 'rewards' | 'family' | 'settings' };
+  | { screen: 'habits' | 'quests' | 'rewards' | 'family' | 'settings' };
 
 export function parseRoute(hash: string): Route {
   const [screen, view, id] = hash.replace(/^#\/?/, '').split('/');
-  if (screen === 'quests' || screen === 'rewards' || screen === 'family' || screen === 'settings') return { screen };
+  if (screen === 'habits' || screen === 'quests' || screen === 'rewards' || screen === 'family' || screen === 'settings') return { screen };
   if (view === 'list' && id) return { screen: 'tasks', view: 'list', listId: id };
   if (view === 'upcoming' || view === 'overdue' || view === 'done' || view === 'all') return { screen: 'tasks', view };
   return { screen: 'tasks', view: 'today' };

@@ -34,6 +34,9 @@ export function useLiveUpdates(onGameEvent: (e: GameEvent) => void) {
         case 'tasks_changed':
           refetch(keys.tasks);
           return;
+        case 'habits_changed':
+          refetch(keys.habits, keys.profile);
+          return;
         case 'lists_changed':
           refetch(keys.lists);
           return;

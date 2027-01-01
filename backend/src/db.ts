@@ -218,6 +218,27 @@ const migrations: string[] = [
   ALTER TABLE tasks ADD COLUMN parent_id TEXT REFERENCES tasks(id) ON DELETE CASCADE;
   CREATE INDEX tasks_by_parent ON tasks(parent_id);
   `,
+  // 6: habits. Each member has their own; a check-in is one habit done on one local day.
+  `
+  CREATE TABLE habits (
+    id              TEXT PRIMARY KEY,
+    household_id    TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+    user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category_id     TEXT REFERENCES categories(id) ON DELETE SET NULL,
+    title           TEXT NOT NULL,
+    target_per_week INTEGER NOT NULL DEFAULT 7 CHECK (target_per_week BETWEEN 1 AND 7),
+    position        INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT NOT NULL
+  );
+  CREATE INDEX habits_by_user ON habits(household_id, user_id);
+
+  CREATE TABLE habit_checkins (
+    habit_id   TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+    day        TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (habit_id, day)
+  );
+  `,
 ];
 
 export function openDb(path: string): DatabaseSync {

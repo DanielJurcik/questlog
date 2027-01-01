@@ -8,6 +8,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard' | 'epic';
 export const RULES = {
   difficultyXp: { easy: 10, medium: 25, hard: 50, epic: 100 } as Record<Difficulty, number>,
   priorityMultiplier: { low: 1, medium: 1.5, high: 2 } as Record<Priority, number>,
+  habitXp: 10, // per check-in; also counts toward the habit's category skill
   onTimeBonus: 0.2, // +20% when completed before the due time
   xpPerCoin: 10, // coins = ceil(xp / xpPerCoin)
   freezeEvery: 7, // earn a streak freeze every 7 consecutive days

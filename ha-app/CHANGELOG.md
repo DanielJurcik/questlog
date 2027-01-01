@@ -4,9 +4,12 @@
 
 - Goals: break something big into steps. Goals show as large colored cards with their progress;
   each step earns XP, and finishing the last step completes the goal for its bonus.
+- Habits: a new Habits tab for things you repeat, every day or a few times a week. Check one off to
+  earn 10 XP and keep its streak going; missed days in the last week can be filled in afterwards.
+  Each habit shows its week and a 12-week history.
 - Undo: an Undo button appears after completing a task, and the new History view lists everything
   completed, by day, with who did it and the XP earned. Undo takes the XP and coins back.
-- Settings → Household data (admins): add sample data to try things out, or remove all data to
+- Settings → Household data (admins): add sample data (including habits) to try things out, or remove all data to
   start over. Accounts, members and Home Assistant tokens are kept.
 - A cleaner look: light background, black pill buttons, and the pickers under the add box only
   appear while you type.

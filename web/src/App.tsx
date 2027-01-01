@@ -4,11 +4,12 @@ import { getSession, subscribeSession } from './api/client.ts';
 import { useLists, useMembers, useProfile } from './api/queries.ts';
 import { CelebrationProvider, useCelebrations } from './components/Celebrations.tsx';
 import { Hud } from './components/Hud.tsx';
-import { Compass, Gear, Gift, ListIcon, People } from './components/icons.tsx';
+import { Compass, Gear, Gift, ListIcon, People, Repeat } from './components/icons.tsx';
 import { useRoute, type Route } from './lib/route.ts';
 import { useLiveUpdates } from './realtime.ts';
 import { AuthScreen } from './screens/AuthScreen.tsx';
 import { FamilyScreen } from './screens/FamilyScreen.tsx';
+import { HabitsScreen } from './screens/HabitsScreen.tsx';
 import { QuestsScreen } from './screens/QuestsScreen.tsx';
 import { RewardsScreen } from './screens/RewardsScreen.tsx';
 import { SettingsScreen } from './screens/SettingsScreen.tsx';
@@ -31,6 +32,7 @@ export function App() {
 
 const TABS: { screen: Route['screen']; label: string; href: string; icon: ReactNode }[] = [
   { screen: 'tasks', label: 'Tasks', href: '#/tasks/today', icon: <ListIcon /> },
+  { screen: 'habits', label: 'Habits', href: '#/habits', icon: <Repeat /> },
   { screen: 'quests', label: 'Quests', href: '#/quests', icon: <Compass /> },
   { screen: 'rewards', label: 'Rewards', href: '#/rewards', icon: <Gift /> },
   { screen: 'family', label: 'Family', href: '#/family', icon: <People /> },
@@ -48,6 +50,8 @@ function Shell() {
   const screen =
     route.screen === 'tasks' ? (
       <TasksScreen route={route} lists={lists} members={members} />
+    ) : route.screen === 'habits' ? (
+      <HabitsScreen />
     ) : route.screen === 'quests' ? (
       <QuestsScreen />
     ) : route.screen === 'rewards' ? (
@@ -102,7 +106,7 @@ function Shell() {
 
         <nav
           aria-label="Main"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-ground/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-ground/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         >
           {TABS.map((t) => (
             <a

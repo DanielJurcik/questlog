@@ -22,7 +22,7 @@ export const CATEGORY_COLORS = ['#3e6b4f', '#b8325a', '#f2b233', '#2f6fb0', '#8a
 const FALLBACK = '#6b7280';
 
 /** Dark or white text, whichever reads better on a solid category color. */
-function textOn(hex: string) {
+export function textOn(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const c = v / 255;

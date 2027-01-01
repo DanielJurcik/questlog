@@ -4,6 +4,7 @@ import type {
   ApiToken,
   Category,
   GameEvent,
+  Habit,
   HistoryEntry,
   HouseholdSummary,
   List,
@@ -32,6 +33,7 @@ export const keys = {
   redemptions: ['redemptions'],
   tokens: ['tokens'],
   categories: ['categories'],
+  habits: ['habits'],
 } as const;
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<Me>('/auth/me') });
@@ -200,6 +202,37 @@ export function useDataActions() {
     deleteAll: useMutation({
       mutationFn: () => api<void>('/household/delete-all-data', { method: 'POST', body: { confirm: 'delete everything' } }),
       onSuccess: () => qc.invalidateQueries(),
+    }),
+  };
+}
+
+export const useHabits = () => useQuery({ queryKey: keys.habits, queryFn: () => api<Habit[]>('/habits') });
+
+export function useHabitActions() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: keys.habits });
+    qc.invalidateQueries({ queryKey: keys.profile });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (body: { title: string; targetPerWeek: number; categoryId: string | null }) => api<Habit>('/habits', { method: 'POST', body }),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; title?: string; targetPerWeek?: number; categoryId?: string | null }) =>
+        api<Habit>(`/habits/${id}`, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api<void>(`/habits/${id}`, { method: 'DELETE' }), onSuccess: refresh }),
+    check: useMutation({
+      mutationFn: ({ id, day }: { id: string; day: string }) =>
+        api<Habit & { events: GameEvent[] }>(`/habits/${id}/checkins`, { method: 'POST', body: { day } }),
+      onSuccess: refresh,
+    }),
+    uncheck: useMutation({
+      mutationFn: ({ id, day }: { id: string; day: string }) => api<Habit>(`/habits/${id}/checkins/${day}`, { method: 'DELETE' }),
+      onSuccess: refresh,
     }),
   };
 }

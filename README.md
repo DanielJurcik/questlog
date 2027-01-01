@@ -130,13 +130,17 @@ Optional `X-Household-Id` header selects the household; otherwise the user's fir
 | GET | `/auth/me` | user, households, active household |
 | GET/POST | `/lists` | |
 | PATCH/DELETE | `/lists/:id` | deleting a list deletes its tasks |
-| GET | `/tasks?listId=&status=open\|completed\|all&assigneeId=` | |
-| POST | `/tasks` | |
+| GET | `/tasks?listId=&parentId=&status=open\|completed\|all&assigneeId=` | each task has `subtasks: {total, done}` |
+| POST | `/tasks` | pass `parentId` to add a step to a goal (one level deep) |
+| GET | `/tasks/history?limit=&before=` | completed tasks, newest first, with who and XP earned |
 | GET/PATCH/DELETE | `/tasks/:id` | |
-| POST | `/tasks/:id/complete`, `/tasks/:id/uncomplete` | complete is idempotent; response includes gamification `events` |
+| POST | `/tasks/:id/complete`, `/tasks/:id/uncomplete` | complete is idempotent; the last step completes its goal. Uncomplete (credited member or admin) takes the XP back |
 | PATCH | `/auth/me` | update name / timezone |
 | GET/POST | `/categories`, PATCH/DELETE `/categories/:id` | task categories (skills); children can't change them |
 | GET/POST | `/household/members` | list members / add an existing user (admin) |
+| POST | `/household/sample-data`, `/household/delete-all-data` | admin; delete needs `{"confirm": "delete everything"}` and keeps accounts and tokens |
+| GET/POST | `/habits`, PATCH/DELETE `/habits/:id` | the signed-in member's own habits, with streaks and 12 weeks of check-ins |
+| POST/DELETE | `/habits/:id/checkins`, `/habits/:id/checkins/:day` | check in today or up to 6 days back (`{day}`); 10 XP each |
 | GET | `/gamification/me` | XP, level, coins, streak, quests, achievements, settings |
 | GET | `/gamification/household` | per-member stats + weekly leaderboard |
 | GET | `/gamification/events?after=<seq>` | event feed for polling (Home Assistant) |
@@ -155,7 +159,8 @@ Tuning lives in [backend/src/gamification/rules.ts](backend/src/gamification/rul
 
 - **XP** = difficulty (easy 10, medium 25, hard 50, epic 100) × priority (low 1, medium 1.5, high 2), +20% if completed before its due time. **Coins** = XP / 10, rounded up.
 - **Skills**: households create categories (Cooking, Fitness, …). A task's XP also counts toward its category's skill, which has its own gentler level curve (`50 × (n−1)^1.4`) and titles: Novice, Apprentice (3), Adept (5), Expert (8), Master (12).
-- A task pays out **once, ever**: un-completing and re-completing gives nothing (enforced by a unique index on the ledger).
+- A task pays out **once at a time** (a unique index on the ledger). Undoing a completion removes its XP, coins and quest progress, so completing it again pays again; badges and streak days stay earned.
+- **Habits**: each check-in pays 10 XP once per habit per day and counts toward the habit's category skill. Every-day habits count days in a row; habits aimed at *n* days a week count weeks in a row that reached *n*.
 - **Levels**: level *n* needs `100 × (n−1)^1.5` total XP (100, 283, 520, 800, …).
 - **Streaks**: complete ≥1 task per local day. Earn a **freeze** every 7 days (max 3); each freeze covers one missed day.
 - **Quests**: 3 daily + 1 weekly, picked per user per period, generated on first use.

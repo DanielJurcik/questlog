@@ -181,3 +181,20 @@ export interface HistoryEntry extends Task {
   xp: number;
   coins: number;
 }
+
+/** One of the signed-in member's habits. Days are 'YYYY-MM-DD' in their timezone. */
+export interface Habit {
+  id: string;
+  title: string;
+  categoryId: string | null;
+  /** 7 means every day. */
+  targetPerWeek: number;
+  position: number;
+  createdAt: string;
+  today: string;
+  doneToday: boolean;
+  /** Check-ins in the last 12 weeks. */
+  checkins: string[];
+  total: number;
+  streak: { current: number; best: number; thisWeek: number };
+}

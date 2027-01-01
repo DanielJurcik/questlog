@@ -91,8 +91,13 @@ test('sample data fills a household and delete-all empties it', async () => {
   const added = await app.inject({ method: 'POST', url: '/api/household/sample-data', headers });
   assert.equal(added.statusCode, 201);
   const tasks = (await app.inject({ url: '/api/tasks', headers })).json();
+  await app.inject({ method: 'POST', url: '/api/household/sample-data', headers });
+  assert.equal((await app.inject({ url: '/api/tasks', headers })).json().length, tasks.length, 'adding twice does not duplicate');
   assert.ok(tasks.some((t: { subtasks: { total: number } }) => t.subtasks.total >= 3), 'includes goals with steps');
   assert.ok((await app.inject({ url: '/api/categories', headers })).json().length >= 6);
+  const habits = (await app.inject({ url: '/api/habits', headers })).json();
+  assert.equal(habits.length, 3);
+  assert.ok(habits.some((h: { streak: { best: number } }) => h.streak.best > 1), 'sample habits come with some history');
 
   await app.inject({ method: 'POST', url: `/api/tasks/${tasks[0].id}/complete`, headers });
   assert.equal((await app.inject({ method: 'POST', url: '/api/household/delete-all-data', headers, payload: { confirm: 'yes' } })).statusCode, 400);
@@ -100,6 +105,7 @@ test('sample data fills a household and delete-all empties it', async () => {
 
   assert.equal((await app.inject({ url: '/api/tasks?status=all', headers })).json().length, 0);
   assert.equal((await app.inject({ url: '/api/categories', headers })).json().length, 0);
+  assert.equal((await app.inject({ url: '/api/habits', headers })).json().length, 0);
   assert.equal((await app.inject({ url: '/api/lists', headers })).json().length, 1, 'one empty list is left');
   assert.equal(await xpOf(app, headers), 0);
   assert.equal((await app.inject({ url: '/api/auth/me', headers })).statusCode, 200, 'still signed in');

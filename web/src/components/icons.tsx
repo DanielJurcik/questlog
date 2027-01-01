@@ -81,3 +81,9 @@ export const Search = (p: P) => (
     <path d="m15 15 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );
+
+export const Repeat = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4.5 11V9.5A3.5 3.5 0 0 1 8 6h11m0 0-3-3m3 3-3 3M19.5 13v1.5A3.5 3.5 0 0 1 16 18H5m0 0 3 3m-3-3 3-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);

@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { now, transaction } from '../db.ts';
-import { addSampleData, deleteAllData } from '../household/sampleData.ts';
+import { addSampleData, addSampleHabits, deleteAllData } from '../household/sampleData.ts';
+import { userTimezone } from '../gamification/engine.ts';
+import { localDay } from '../gamification/time.ts';
 import { publish } from '../events.ts';
 import type { Role } from '../app.ts';
 
@@ -46,12 +48,16 @@ export async function householdRoutes(app: FastifyInstance) {
   );
 
   const changedEverything = (householdId: string) => {
-    for (const type of ['tasks_changed', 'lists_changed', 'categories_changed', 'rewards_changed']) publish(householdId, { type });
+    for (const type of ['habits_changed', 'tasks_changed', 'lists_changed', 'categories_changed', 'rewards_changed']) publish(householdId, { type });
   };
 
   app.post('/sample-data', { schema: { tags: ['household'] } }, async (req, reply) => {
     if (req.role !== 'admin') return reply.code(403).send({ error: 'Only admins can add sample data' });
-    const result = transaction(db, () => addSampleData(db, req.householdId, req.user.sub));
+    const result = transaction(db, () => {
+      const added = addSampleData(db, req.householdId, req.user.sub);
+      addSampleHabits(db, req.householdId, req.user.sub, localDay(now(), userTimezone(db, req.user.sub)));
+      return added;
+    });
     changedEverything(req.householdId);
     return reply.code(201).send(result);
   });

@@ -3,6 +3,8 @@ version: "0.2.0"
 slug: questlog
 description: Gamified household to-do lists with XP, streaks and rewards.
 url: https://github.com/DanielJurcik/questlog
+# Prebuilt by the release workflow; {arch} becomes aarch64 or amd64. Remove this line to build on the device.
+image: ghcr.io/danieljurcik/{arch}-questlog
 arch:
   - aarch64
   - amd64

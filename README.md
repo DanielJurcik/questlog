@@ -80,17 +80,31 @@ API docs: `GET /api/openapi.json` (OpenAPI 3, generated from the route schemas).
 ## Self-hosting on Home Assistant (recommended)
 
 QuestLog runs as a Home Assistant App on the same device (for example a Raspberry Pi), opens from the
-sidebar, and is included in Home Assistant backups.
+sidebar, and is included in Home Assistant backups. Updates show up in Home Assistant like any other.
 
-```bash
-npm run build:ha-app     # packs the server bundle and web app into ha-app/rootfs/app
-```
+1. **The app:** **Settings → Apps → App store → ⋮ → Repositories**, add
+   `https://github.com/DanielJurcik/questlog`, then install **QuestLog** from the store.
+2. **The integration:** in HACS, **⋮ → Custom repositories**, add the same URL as type *Integration*,
+   download **QuestLog**, and restart Home Assistant.
 
-Copy the whole `ha-app` folder to `/local_apps/questlog` on Home Assistant (the local apps folder; in the
-Terminal & SSH app it's `/local_apps`), then **Settings → Apps → App store → ⋮ → Check for updates →
-Local apps → QuestLog → Install**. After copying an update with the same version number, use **Rebuild**.
 See [ha-app/DOCS.md](ha-app/DOCS.md) for first start, phone access and connecting the integration
-(server address `http://local-questlog:8080`).
+(server address `http://1d220afb-questlog:8080`).
+
+### Releasing an update
+
+1. Set the new version in `ha-app/config.yaml` and `custom_components/questlog/manifest.json`, and add a
+   section for it to `ha-app/CHANGELOG.md` (it becomes the release notes).
+2. Commit to `main`, then tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
+
+The [release workflow](.github/workflows/release.yml) tests everything, publishes the app images and
+creates the GitHub release. Within a few hours Home Assistant lists both updates under
+**Settings → Updates**; **⋮ → Check for updates** in the App store and HACS picks them up at once.
+
+### Trying a change on the device before releasing
+
+Remove the `image:` line from `ha-app/config.yaml`, run `npm run build:ha-app`, and copy the whole
+`ha-app` folder to `/local_apps/questlog` on Home Assistant. It then shows up under *Local apps* and is
+built on the device (its internal address is `http://local-questlog:8080`).
 
 ## Self-hosting (Docker)
 

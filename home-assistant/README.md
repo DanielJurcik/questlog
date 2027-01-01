@@ -19,7 +19,7 @@ The dashboard card is bundled; there is nothing extra to install.
    want Home Assistant to credit tasks and rewards to other members.
 2. In Home Assistant: **Settings → Devices & services → Add integration → QuestLog**.
 3. Enter the server address and paste the token. If QuestLog runs as the Home Assistant App on the same
-   device, use `http://local-questlog:8080`; otherwise its LAN address, for example `http://192.168.1.50:8080`.
+   device, use `http://1d220afb-questlog:8080` (`http://local-questlog:8080` if you copied it in as a local app); otherwise its LAN address, for example `http://192.168.1.50:8080`.
 
 Home Assistant must be able to reach the QuestLog server at that address. If both run on the same machine in
 Docker, use the machine's LAN address rather than `localhost`.

@@ -18,9 +18,15 @@ The app also listens on port **8080**, so phones can use it without going throug
 
 ## Connect the QuestLog integration
 
+Install the integration first: in HACS, **⋮ → Custom repositories**, add
+`https://github.com/DanielJurcik/questlog` as type *Integration*, download **QuestLog** and restart
+Home Assistant. HACS then offers its updates too.
+
+
 1. In QuestLog: **Settings → Home Assistant → Create token**.
 2. In Home Assistant: **Settings → Devices & services → Add integration → QuestLog**.
-3. Server address: `http://local-questlog:8080` (how Home Assistant reaches this app internally).
+3. Server address: `http://1d220afb-questlog:8080` (how Home Assistant reaches this app internally; it's
+   the hostname on this app's Info page).
    Paste the token.
 
 ## Options

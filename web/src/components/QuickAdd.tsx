@@ -3,7 +3,7 @@ import type { Category, Difficulty, Member, TaskInput } from '../api/types.ts';
 import { formatDue } from '../lib/dates.ts';
 import { parseQuickAdd } from '../lib/quickAdd.ts';
 import { DifficultyPicker } from './DifficultyPicker.tsx';
-import { CategoryDot } from './CategoryDot.tsx';
+import { CategoryPicker } from './CategoryDot.tsx';
 import { Plus } from './icons.tsx';
 
 export const QuickAdd = forwardRef<
@@ -67,7 +67,7 @@ export const QuickAdd = forwardRef<
 
   return (
     <form onSubmit={submit}>
-      <div className="flex items-center gap-2 rounded-2xl border-2 border-line bg-surface pr-1.5 pl-4 focus-within:border-moss">
+      <div className="field flex items-center gap-2 rounded-2xl border-2 border-line bg-surface pr-1.5 pl-4 focus-within:border-moss">
         <label htmlFor="quick-add" className="sr-only">
           Add a task
         </label>
@@ -91,27 +91,19 @@ export const QuickAdd = forwardRef<
         </button>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2">
         <DifficultyPicker value={effectiveDifficulty} onChange={setDifficulty} size="small" showXp />
-        {categories.length > 0 && (
-          <label className="flex items-center gap-1.5 rounded-xl border-2 border-line bg-surface py-1 pr-1 pl-2.5 focus-within:border-moss">
-            <CategoryDot color={effectiveCategory?.color ?? null} />
-            <span className="sr-only">Category</span>
-            <select
-              value={effectiveCategory?.id ?? ''}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="max-w-40 bg-transparent py-0.5 text-[14px] font-bold outline-none"
-            >
-              <option value="">No category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
+      {categories.length > 0 && (
+        <div className="mt-1">
+          <CategoryPicker
+            categories={categories}
+            value={effectiveCategory?.id ?? null}
+            onChange={(id) => setCategoryId(id ?? '')}
+            size="small"
+          />
+        </div>
+      )}
 
       {hints.length > 0 && <p className="mt-2 px-1 text-[14px] text-ink-soft">{hints.join(', ')}</p>}
       {!parsed && !error && (
